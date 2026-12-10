@@ -1,9 +1,9 @@
 // Radar de Subvenciones · Aplicación (interfaz). La lógica que decide está en logica.js (probada).
 // El seguimiento (etapas, notas, documentación) se guarda SOLO en el navegador de quien lo usa.
-import * as L from './logica.js';
+import * as L from './logica.js?v=0.4.1';
 
 const CLAVE = 'radar-subvenciones:v1';
-const CLAVE_TEMA = 'radar-subvenciones:tema';
+const CLAVE_TEMA = 'radar-subvenciones:tema:v2';
 const CLAVE_VISTA = 'radar-subvenciones:vista-explorar';
 
 // ---------- utilidades
@@ -936,7 +936,8 @@ function cambiarTema() {
   const nuevo = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = nuevo;
   $('meta[name="theme-color"]').content = nuevo === 'dark' ? '#0b101b' : '#ffffff';
-  localStorage.setItem(CLAVE_TEMA, nuevo); iconoTema();
+  try { localStorage.setItem(CLAVE_TEMA, nuevo); } catch { /* el tema sigue activo en esta página */ }
+  iconoTema();
   if (ruta().vista === 'analisis' && window.Plotly) dibujar();
 }
 function iconoTema() { $('#b-tema').innerHTML = ico(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon'); }

@@ -9,8 +9,16 @@
 <link rel="preload" href="fuentes/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fuentes/inter.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="theme-color" content="#0b101b">
-<script>try { if (localStorage.getItem('radar-subvenciones:tema') === 'light') { document.documentElement.dataset.theme = 'light'; document.querySelector('meta[name=theme-color]').content = '#ffffff'; } } catch (e) {}</script>
-<link rel="stylesheet" href="app.css">
+<script>
+  // El nuevo diseño arranca en oscuro aunque hubiera una preferencia anterior.
+  try {
+    if (localStorage.getItem('radar-subvenciones:tema:v2') === 'light') {
+      document.documentElement.dataset.theme = 'light';
+      document.querySelector('meta[name=theme-color]').content = '#ffffff';
+    }
+  } catch { /* el tema oscuro está en el HTML */ }
+</script>
+<link rel="stylesheet" href="app.css?v=0.4.1">
 </head>
 <body>
 <div class="app">
@@ -50,6 +58,6 @@
 <div class="tostadas" id="tostadas" aria-live="polite"></div>
 <input type="file" id="importar" accept="application/json,.json" class="oculto">
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=0.4.1"></script>
 </body>
 </html>
