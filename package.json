@@ -1,6 +1,6 @@
 {
   "name": "cuadro-mando-subvenciones",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Radar de Subvenciones: convocatorias de la BDNS comparadas con cada sociedad del Grupo Gestán (AM-006), con seguimiento, calendario y análisis. Datos públicos; reglas fijas, sin IA.",

@@ -13,7 +13,9 @@ Repositorio **público**. Escribe siempre en castellano.
   decida: cambiaría lo que se publica.
 - La lógica de la página va en `sitio/logica.js` (funciones puras, sin DOM) y se prueba en
   `pruebas/logica.test.ts`; `sitio/app.js` solo pinta y atiende eventos. Sin dependencias ni compilación:
-  módulos ES que el navegador carga tal cual; Plotly solo en Análisis.
+  módulos ES que el navegador carga tal cual; Plotly solo en Análisis. Las fuentes van en `sitio/fuentes/`
+  (nada se pide a otros servidores). El diseño (diario económico: blanco, tinta, pizarra, rojo solo para lo
+  urgente; Source Serif 4 + Inter) está resumido al principio de `sitio/app.css`: se mantiene al añadir vistas.
 - Los campos del detalle de la BDNS se guardan en `datos/extra.json` con `v: VERSION_EXTRA`
   (`cuadro/modelo.ts`). Si se añade un campo, se sube la versión y la siguiente ejecución completa las fichas
   antiguas (`--completar`).

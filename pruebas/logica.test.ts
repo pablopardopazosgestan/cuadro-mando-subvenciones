@@ -100,3 +100,26 @@ test('la configuración del cliente tiene etapas y documentación', () => {
   assert.ok(cfg.producto && cfg.etapas.length >= 3 && cfg.checklist.length >= 3);
   assert.equal(new Set(cfg.etapas.map((e: { id: string }) => e.id)).size, cfg.etapas.length);
 });
+
+test('radar de Inicio: radio por días al cierre, sector por nivel, banda exterior y puntos sin solaparse', () => {
+  const pts = L.radar([
+    conv({ codigo: '3', nivel: 'LOCAL', dias: 8 }), conv({ codigo: '2', nivel: 'LOCAL', dias: 8 }),
+    conv({ codigo: '5', nivel: 'ESTADO', dias: 60, presupuesto: 150000000 }),
+    conv({ codigo: '7', nivel: 'AUTONOMICA', plazo: 'PENDIENTE', dias: 200 }), conv({ codigo: '9', nivel: 'RARO', plazo: 'SIN_FECHA', dias: null, presupuesto: null }),
+  ]);
+  const p = Object.fromEntries(pts.map((x) => [x.codigo, x]));
+  assert.ok(p['3'].a !== p['2'].a && p['3'].r > p['2'].r && p['3'].r - p['2'].r < 0.1, 'mismo plazo: distinto ángulo y algo separadas');
+  assert.ok(p['2'].a < p['3'].a, 'orden de código dentro del sector');
+  assert.ok(p['3'].r < p['5'].r && p['5'].r < p['7'].r);
+  assert.equal(p['7'].exterior, true); assert.equal(p['7'].hueco, true); assert.equal(p['9'].sector, 'OTROS'); assert.equal(p['9'].exterior, true);
+  assert.ok(p['5'].a >= -Math.PI / 2 && p['5'].a <= 0, 'Estado en el primer cuadrante');
+  assert.ok(p['5'].tam > p['2'].tam && p['9'].tam === 0.25);
+  assert.ok(L.radioRadar(0) < L.radioRadar(7) && L.radioRadar(90) === L.radioRadar(400));
+});
+
+test('fichas: anterior y siguiente en la lista visible', () => {
+  const lista = [conv({ codigo: 'a' }), conv({ codigo: 'b' }), conv({ codigo: 'c' })];
+  assert.deepEqual(L.vecinos(lista, 'b'), { pos: 2, total: 3, anterior: 'a', siguiente: 'c' });
+  assert.deepEqual(L.vecinos(lista, 'a'), { pos: 1, total: 3, anterior: '', siguiente: 'b' });
+  assert.equal(L.vecinos(lista, 'z'), null);
+});

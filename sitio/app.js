@@ -76,7 +76,7 @@ function guardar() {
 }
 const enSeg = (k) => !!S.items[k];
 const etapa = (id) => CFG.etapas.find((e) => e.id === id) || { id, nombre: id, ayuda: '' };
-const COLOR_ETAPA = { estudio: '--n-estado', preparando: '--r-dudosa', presentada: '--n-otros', concedida: '--ok', denegada: '--bad', descartada: '--r-no' };
+const COLOR_ETAPA = { bandeja: '--text', estudio: '--n-estado', preparando: '--r-dudosa', presentada: '--n-otros', concedida: '--ok', denegada: '--rojo', descartada: '--r-no' };
 
 // ---------- piezas
 const NIV = (c) => c.nivel || 'OTROS';
@@ -90,12 +90,16 @@ const chipsExtra = (c, max = 2) => (c.minimis ? '<span class="chip minimis" titl
   (c.mrr ? '<span class="chip mrr" title="Plan de Recuperación, Transformación y Resiliencia">MRR</span>' : '') + c.temas.slice(0, max).map((t) => `<span class="chip">${esc(t)}</span>`).join('');
 const btnSeguir = (c) => `<button class="seguir${enSeg(c.codigo) ? ' on' : ''}" data-seguir="${esc(c.codigo)}" title="${enSeg(c.codigo) ? 'En seguimiento: pulse para quitarla' : 'Añadir al seguimiento'}">${ico('bookmark', 'peq')}${enSeg(c.codigo) ? esc(etapa(S.items[c.codigo].etapa).nombre) : 'Seguir'}</button>`;
 
+// Convocatorias nuevas desde la visita anterior: se marcan en tarjetas, tabla y radar.
+let NUEVAS = new Set();
+const marcaNueva = (c) => (NUEVAS.has(c.codigo) ? '<span class="nueva" title="Nueva desde su última visita">Nueva</span>' : '');
+
 function tarjeta(c) {
   const pr = L.progresoPlazo(c, HOY);
   const u = L.urgencia(c, CFG.diasPronto);
-  const colorBarra = u === 'critica' ? '--bad' : u === 'pronto' ? '--warn' : '--ok';
+  const colorBarra = u === 'critica' ? '--rojo' : u === 'pronto' ? '--warn' : '--ok';
   return `<article class="conv${enSeg(c.codigo) ? ' seguida' : ''}" data-abrir="${esc(c.codigo)}" tabindex="0" aria-label="${esc(c.titulo)}">
-    <div class="conv-cab">${avatar(c)}<div class="org"><b>${esc(nombreOrg(c))}</b><small>${esc(subOrg(c))}</small></div>${etqRes(c.resultado)}</div>
+    <div class="conv-cab">${avatar(c)}<div class="org"><b>${esc(nombreOrg(c))}</b><small>${esc(subOrg(c))}</small></div><div class="marcas">${etqRes(c.resultado)}${marcaNueva(c)}</div></div>
     <h4>${esc(c.titulo)}</h4>
     <div class="chips">${chipsSoc(c)}${chipsExtra(c)}</div>
     <div class="plazo-l">${urgChip(c)}<span>${c.fin ? 'Cierre ' + esc(L.fechaCorta(c.fin)) : c.inicio ? 'Inicio ' + esc(L.fechaCorta(c.inicio)) : ''}</span></div>
@@ -134,6 +138,7 @@ function pintar() {
   const clave = r.vista + '?' + sinFicha.toString();
   if (clave !== ultimaVistaPintada) {
     ultimaVistaPintada = clave;
+    NUEVAS = new Set(novedadesActuales().map((c) => c.codigo));
     $('#titulo-vista').textContent = VISTAS[r.vista].titulo;
     document.title = VISTAS[r.vista].titulo + ' · ' + CFG.producto;
     VISTAS[r.vista].pintar(r.p);
@@ -154,6 +159,8 @@ function pintarNav() {
   const cuenta = { explorar: [vivas, ''], seguimiento: [nSeg, ''], calendario: [pronto, 'alerta'] };
   const a = (v) => `<a href="#/${v}" class="${r.vista === v ? 'activo' : ''}">${ico(VISTAS[v].icono)}${VISTAS[v].titulo}${cuenta[v] && cuenta[v][0] ? `<span class="cuenta ${cuenta[v][1]}">${cuenta[v][0]}</span>` : ''}</a>`;
   $('#nav').innerHTML = ['inicio', 'explorar', 'seguimiento', 'calendario', 'analisis'].map(a).join('') + '<div class="sep"></div>' + ['perfil', 'estado'].map(a).join('');
+  const corta = { inicio: 'Inicio', explorar: 'Buscar', seguimiento: 'Tablero', calendario: 'Plazos', analisis: 'Análisis' };
+  $('#nav-movil').innerHTML = Object.keys(corta).map((v) => `<a href="#/${v}" class="${r.vista === v ? 'activo' : ''}"${r.vista === v ? ' aria-current="page"' : ''}>${ico(VISTAS[v].icono)}${corta[v]}${v === 'calendario' && pronto ? `<span class="cuenta">${pronto}</span>` : ''}</a>`).join('');
   const ult = P.ejecuciones[P.ejecuciones.length - 1];
   $('#pie-lateral').innerHTML = `<span class="vivo${ult && ult.resultado !== 'ok' ? ' error' : ''}">${ult && ult.resultado !== 'ok' ? 'Última actualización con error' : 'Datos al día'}</span><br>Actualizado: ${ult ? esc(fechaHora(ult.fecha)) : '—'}<br>Fuente: BDNS (IGAE)`;
   const nov = novedadesActuales();
@@ -180,47 +187,119 @@ function vInicio() {
   const embudo = [['Publicadas en España', P.publicadas], ['De organismos vigilados', vig], ['Dirigidas a empresas', abiertasEmp], ['Encajan o dudosas', ed], ['Vivas hoy', vivas.length]];
   const maxLog = Math.log10((P.publicadas || 1) + 1);
   const kpi = (tit, n, pie, icono, color, accion) => `<button class="kpi" style="--c:var(${color})" ${accion}><div class="k-cab">${esc(tit)}${ico(icono)}</div><div class="k-num">${n}</div><div class="k-pie">${pie}</div></button>`;
+  const dia = new Date(HOY + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'long', timeZone: 'UTC' });
+  const ult = P.ejecuciones[P.ejecuciones.length - 1];
+  const hora = ult ? new Date(ult.fecha).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }) : '';
+  const plural = (n, uno, varios) => (n === 1 ? uno : varios);
 
   $('#vista').innerHTML = `
-  <section class="saludo">
-    <div><h2>${saludo}. Hoy es ${esc(L.fechaLarga(HOY))}.</h2>
-    <p>Hay <b>${vivas.length} oportunidades vivas</b> para ${esc(CFG.cliente || 'la empresa')}: ${pronto.length ? `<b>${pronto.length} ${pronto.length === 1 ? 'cierra' : 'cierran'} en ${CFG.diasPronto} días o menos</b>` : 'ninguna cierra en los próximos días'}${nov.length ? ` y <b>${nov.length} ${nov.length === 1 ? 'es nueva' : 'son nuevas'}</b> desde su última visita` : ''}.</p></div>
-    <div class="acc"><a class="btn primario" href="#/explorar">${ico('search', 'peq')}Ver oportunidades</a><button class="btn" data-ics="vivas">${ico('calendar', 'peq')}Llevar plazos a mi calendario</button><button class="btn" onclick="window.print()">${ico('print', 'peq')}Imprimir resumen</button></div>
+  <section class="portada">
+    <div class="portada-txt">
+      <p class="fecha-linea"><span class="marcador" aria-hidden="true"></span>${esc(dia.charAt(0).toUpperCase() + dia.slice(1))}, ${esc(L.fechaLarga(HOY))}${hora ? ` · BDNS leída a las ${esc(hora)}` : ''}</p>
+      <h2>${vivas.length} ${plural(vivas.length, 'oportunidad viva', 'oportunidades vivas')}${pronto.length ? `; ${pronto.length} ${plural(pronto.length, 'cierra', 'cierran')} en ${CFG.diasPronto} días o menos` : ' y ninguna con prisa'}</h2>
+      <p class="entradilla">${saludo}. Son convocatorias que encajan con ${esc(CFG.cliente || 'la empresa')} o a las que solo les falta un dato${nov.length ? `, y <b>${nov.length} ${plural(nov.length, 'es nueva', 'son nuevas')}</b> desde su última visita` : ''}. En el radar, cuanto más cerca del centro, antes cierra.</p>
+      <div class="acc"><a class="btn primario" href="#/explorar">${ico('search', 'peq')}Ver oportunidades</a><button class="btn" data-ics="vivas">${ico('calendar', 'peq')}Plazos a mi calendario</button><button class="btn" onclick="window.print()">${ico('print', 'peq')}Imprimir</button></div>
+      <div class="kpis">
+        ${kpi('Encajan', enc.length, 'vivas, todo cuadra', 'target', '--r-encaja', `data-ir="explorar" data-q="res=ENCAJA"`)}
+        ${kpi('Dudosas', dud.length, 'vivas, falta un dato', 'help', '--r-dudosa', `data-ir="explorar" data-q="res=DUDOSA"`)}
+        ${kpi('Cierran pronto', pronto.length, `en ${CFG.diasPronto} días o menos`, 'clock', '--rojo', `data-ir="explorar" data-q="plz=ABIERTO&ord=cierre"`)}
+        ${kpi('Por abrir', abrir.length, 'plazo aún no iniciado', 'flag', '--n-otros', `data-ir="explorar" data-q="plz=PENDIENTE"`)}
+        ${kpi('En seguimiento', totalSeg, totalSeg ? 'en su tablero' : 'aún ninguna', 'kanban', '--n-autonomica', `data-ir="seguimiento"`)}
+        ${kpi('En juego', esc(L.euros(presu) || '0 €'), 'presupuesto de las vivas', 'euro', '--n-local', `data-ir="explorar" data-q="ord=presupuesto&asc=0"`)}
+      </div>
+    </div>
+    <figure class="radar-fig" aria-label="Radar de las convocatorias vivas">
+      <div class="radar" id="radar"></div><div class="radar-tip" id="radar-tip" role="status"></div>
+      <figcaption class="radar-ley"><span><i style="--c:var(--r-encaja)"></i>Encaja</span><span><i style="--c:var(--r-dudosa)"></i>Dudosa</span><span><i class="hueco"></i>Aún no abre</span><span><i class="urgente"></i>Cierra en ${CFG.diasPronto} días o menos</span>
+        <span class="nota">Centro: hoy. Anillos a 7, 30 y 90 días del cierre; fuera, sin fecha o más lejos. Tamaño: presupuesto.</span></figcaption>
+    </figure>
   </section>
-  ${avisosGenerales()}
-  <div class="kpis">
-    ${kpi('Encajan', enc.length, 'vivas · todo cuadra', 'target', '--r-encaja', `data-ir="explorar" data-q="res=ENCAJA"`)}
-    ${kpi('Dudosas', dud.length, 'vivas · falta un dato', 'help', '--r-dudosa', `data-ir="explorar" data-q="res=DUDOSA"`)}
-    ${kpi('Cierran pronto', pronto.length, `en ${CFG.diasPronto} días o menos`, 'clock', '--bad', `data-ir="explorar" data-q="plz=ABIERTO&ord=cierre"`)}
-    ${kpi('Por abrir', abrir.length, 'plazo aún no iniciado', 'flag', '--n-otros', `data-ir="explorar" data-q="plz=PENDIENTE"`)}
-    ${kpi('En seguimiento', totalSeg, totalSeg ? 'en su tablero' : 'aún no ha marcado ninguna', 'kanban', '--n-local', `data-ir="seguimiento"`)}
-    ${kpi('Presupuesto en juego', esc(L.euros(presu) || '0 €'), 'total de las convocatorias vivas', 'euro', '--n-autonomica', `data-ir="explorar" data-q="ord=presupuesto&asc=0"`)}
-  </div>
-  <div class="dos" style="margin-top:18px">
-    <div class="panel"><div class="seccion-tit" style="margin:14px 18px 0"><h3>Próximos plazos</h3><a href="#/calendario">Ver calendario</a></div>
+  <div class="avisos-ini">${avisosGenerales()}</div>
+  <div class="dos">
+    <section><div class="seccion-tit"><h3>Próximos plazos</h3><a href="#/calendario">Ver calendario</a></div>
       ${proximos.length ? `<ul class="lista-cierres">${proximos.map((c) => {
         const u = L.urgencia(c, CFG.diasPronto); const f = c.plazo === 'PENDIENTE' ? c.inicio : c.fin;
-        return `<li data-abrir="${esc(c.codigo)}"><div class="fecha-bloque ${u}"><small>${esc(L.fechaCorta(f).split(' ')[1] || '')}</small><b>${esc(f ? String(Number(f.slice(8, 10))) : '—')}</b></div>
-          <div><div class="li-tit">${esc(c.titulo)}</div><div class="li-sub">${esc(nombreOrg(c))} · ${c.plazo === 'PENDIENTE' ? 'abre' : 'cierra'} ${esc(L.fecha(f))}</div></div>${urgChip(c)}</li>`;
+        return `<li data-abrir="${esc(c.codigo)}" tabindex="0"><div class="fecha-bloque ${u}"><b>${esc(f ? String(Number(f.slice(8, 10))) : '—')}</b><small>${esc(L.fechaCorta(f).split(' ')[1] || '')}</small></div>
+          <div><div class="li-tit">${esc(c.titulo)}</div><div class="li-sub">${esc(nombreOrg(c))} · ${c.plazo === 'PENDIENTE' ? 'abre' : 'cierra'} el ${esc(L.fecha(f))}</div></div>${urgChip(c)}</li>`;
       }).join('')}</ul>` : '<div class="vacio">No hay plazos con fecha en las convocatorias vivas.</div>'}
-    </div>
-    <div style="display:flex;flex-direction:column;gap:16px">
-      <div class="panel pad"><div class="seccion-tit" style="margin:0 0 12px"><h3>Su seguimiento</h3><a href="#/seguimiento">Abrir tablero</a></div>
+    </section>
+    <div class="columna-ini">
+      <section class="bloque-ini"><div class="seccion-tit"><h3>Su seguimiento</h3><a href="#/seguimiento">Abrir tablero</a></div>
         ${totalSeg ? `<div class="pipeline">${etapas.filter((x) => x.n).map((x) => `<span style="flex:${x.n};background:var(${COLOR_ETAPA[x.e.id] || '--accent'})" title="${esc(x.e.nombre)}: ${x.n}"></span>`).join('')}</div>
           <div class="leyenda">${etapas.map((x) => `<span><i style="--c:var(${COLOR_ETAPA[x.e.id] || '--accent'})"></i>${esc(x.e.nombre)} <b>${x.n}</b></span>`).join('')}</div>`
-        : `<p class="meta" style="margin:0">Pulse <b>Seguir</b> en cualquier convocatoria para llevarla a su tablero: etapas, responsable, fecha límite interna, notas y lista de documentación. Se guarda solo en este navegador.</p>`}
-      </div>
-      <div class="panel"><div class="seccion-tit" style="margin:14px 18px 0"><h3>Lo que filtra el radar</h3><span class="meta">desde ${esc(L.fecha(P.resumen.desde))}</span></div>
+        : `<p class="meta" style="margin:0;font-size:14px">Pulse <b>Seguir</b> en cualquier convocatoria para llevarla a su tablero: etapas, responsable, fecha límite interna, notas y lista de documentación. Se guarda solo en este navegador.</p>`}
+      </section>
+      <section class="bloque-ini"><div class="seccion-tit"><h3>Lo que filtra el radar</h3><span class="meta">desde el ${esc(L.fecha(P.resumen.desde))}</span></div>
         <div class="embudo-mini">${embudo.map(([t, n]) => `<div class="fila"><span>${esc(t)}</span><div class="barra-e"><span style="width:${Math.max(1, (Math.log10((n || 0) + 1) / maxLog) * 100)}%"></span></div><b>${L.num(n)}</b></div>`).join('')}
-        <span class="meta">Barras en escala logarítmica. De cada ${L.num(Math.round((P.publicadas || 0) / Math.max(1, vivas.length)))} convocatorias publicadas, una sigue viva y puede interesar.</span></div>
-      </div>
+        <span class="meta">Escala logarítmica. De cada ${L.num(Math.round((P.publicadas || 0) / Math.max(1, vivas.length)))} convocatorias publicadas, una sigue viva y puede interesar.</span></div>
+      </section>
     </div>
   </div>
   <div class="seccion-tit"><h3>Oportunidades destacadas</h3><a href="#/explorar">Ver todas (${vivas.length})</a></div>
   ${destacadas.length ? `<div class="rejilla-conv">${destacadas.map(tarjeta).join('')}</div>` : '<div class="panel vacio">No hay convocatorias vivas que encajen o sean dudosas.</div>'}
-  <div class="seccion-tit"><h3>Claves de la semana</h3><span class="meta">Generadas a partir de los datos, sin interpretación</span></div>
-  <div class="panel"><ul class="claves">${P.claves.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>
+  <div class="seccion-tit"><h3>Claves de la semana</h3><span class="meta">Salen de los datos, sin interpretación</span></div>
+  <ul class="claves">${P.claves.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
   ${pieFuente()}`;
+  montarRadar(vivas);
+}
+
+// Radar de Inicio: dibujado a su tamaño real (texto siempre legible) y redibujado al cambiar de ancho.
+let roRadar = null;
+function montarRadar(vivas) {
+  const caja = $('#radar'); if (!caja) return;
+  const pts = L.radar(vivas);
+  const porCod = new Map(vivas.map((c) => [c.codigo, c]));
+  const nSector = {}; for (const p of pts) nSector[p.sector] = (nSector[p.sector] || 0) + 1;
+  const dibuja = () => {
+    const S = caja.clientWidth; if (!S) return;
+    const cx = S / 2, cy = S / 2, R = S / 2 - Math.max(34, S * 0.09);
+    const k = Math.max(0.75, Math.min(1.15, S / 460));
+    const P2 = (a, r) => [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+    const anillos = L.ANILLOS_RADAR.map((d) => { const r = R * L.radioRadar(d); return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--border-2)" stroke-width="1"/><text x="${cx}" y="${cy - r + 4}" text-anchor="middle">${d} d</text>`; }).join('');
+    const ext = R * (L.radioRadar(90) + 0.04);
+    const esquinas = [['ESTADO', S - 4, 16, 'end', 1], ['AUTONOMICA', S - 4, S - 26, 'end', 1], ['LOCAL', 4, S - 26, 'start', 1], ['OTROS', 4, 16, 'start', 1]]
+      .map(([s, x, y, anc]) => `<text class="sector-t" x="${x}" y="${y}" text-anchor="${anc}">${esc(s === 'AUTONOMICA' ? 'Autonómica' : L.NIVELES[s])}</text><text class="sector-n" x="${x}" y="${y + 21}" text-anchor="${anc}">${nSector[s] || 0}</text>`).join('');
+    const ordenados = pts.slice().sort((a, b) => b.tam - a.tam); // los grandes debajo
+    const blips = ordenados.map((p) => {
+      const c = porCod.get(p.codigo); const [x, y] = P2(p.a, R * p.r); const rr = (4.5 + p.tam * 9) * k;
+      const col = c.resultado === 'ENCAJA' ? 'var(--r-encaja)' : 'var(--r-dudosa)';
+      const urg = ['critica', 'pronto'].includes(L.urgencia(c, CFG.diasPronto));
+      return `<g class="blip" data-abrir="${esc(c.codigo)}" data-tip="${esc(c.codigo)}" tabindex="0" role="button" aria-label="${esc(L.RESULTADOS[c.resultado].nombre + ': ' + c.titulo + '. ' + L.textoPlazo(c, HOY))}">
+        ${urg ? `<circle cx="${x}" cy="${y}" r="${rr + 4.5}" fill="none" stroke="var(--rojo)" stroke-width="2"/>` : ''}
+        <circle cx="${x}" cy="${y}" r="${rr}" fill="${p.hueco ? 'var(--fondo)' : col}" stroke="${p.hueco ? col : 'var(--fondo)'}" stroke-width="${p.hueco ? 2.5 : 1.5}"/>
+        ${NUEVAS.has(c.codigo) ? `<circle cx="${x + rr * 0.75}" cy="${y - rr * 0.75}" r="3.2" fill="var(--rojo)" stroke="var(--fondo)" stroke-width="1.5"/>` : ''}</g>`;
+    }).join('');
+    const ang = 34 * Math.PI / 180; const [bx, by] = P2(-Math.PI / 2, R); const [ex, ey] = P2(-Math.PI / 2 - ang, R);
+    caja.innerHTML = `<svg viewBox="0 0 ${S} ${S}" role="img" aria-label="Radar: ${pts.length} convocatorias vivas por días al cierre y administración">
+      <defs><linearGradient id="g-barrido" gradientUnits="userSpaceOnUse" x1="${bx}" y1="${by}" x2="${ex}" y2="${ey}"><stop offset="0" stop-color="var(--accent)" stop-opacity=".22"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+      <circle cx="${cx}" cy="${cy}" r="${R}" fill="var(--surface-2)"/>
+      <circle cx="${cx}" cy="${cy}" r="${ext}" fill="none" stroke="var(--border-2)" stroke-dasharray="2 4"/>
+      <g class="barrido" style="transform-origin:${cx}px ${cy}px"><path d="M${cx} ${cy} L${bx} ${by} A${R} ${R} 0 0 0 ${ex} ${ey} Z" fill="url(#g-barrido)"/><line x1="${cx}" y1="${cy}" x2="${bx}" y2="${by}" stroke="var(--accent)" stroke-opacity=".55" stroke-width="1.5"/></g>
+      <line x1="${cx - R}" y1="${cy}" x2="${cx + R}" y2="${cy}" stroke="var(--border-2)"/><line x1="${cx}" y1="${cy - R}" x2="${cx}" y2="${cy + R}" stroke="var(--border-2)"/>
+      ${anillos}<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--text-3)" stroke-width="1"/>
+      <circle cx="${cx}" cy="${cy}" r="3.5" fill="var(--text)"/><text x="${cx + 7}" y="${cy + 16}" style="font-weight:650;fill:var(--text)">hoy</text>
+      ${esquinas}${blips}</svg>`;
+  };
+  if (roRadar) roRadar.disconnect();
+  roRadar = new ResizeObserver(dibuja); roRadar.observe(caja);
+  dibuja();
+  const tip = $('#radar-tip');
+  const muestra = (g) => {
+    const c = porCod.get(g.dataset.tip); if (!c) return;
+    $$('.blip.sel', caja).forEach((x) => x.classList.remove('sel')); g.classList.add('sel');
+    tip.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap">${etqRes(c.resultado)}${urgChip(c)}${marcaNueva(c)}</div><b>${esc(corto(c.titulo, 120))}</b><span class="meta">${esc(nombreOrg(c))}${c.presupuesto != null ? ' · ' + esc(L.euros(c.presupuesto)) : ''}</span>`;
+    const cr = caja.getBoundingClientRect(), br = g.getBoundingClientRect();
+    const x = br.left - cr.left + br.width / 2, y = br.top - cr.top + br.height / 2;
+    const w = Math.min(260, cr.width - 8); tip.style.width = w + 'px';
+    tip.style.left = Math.max(4, Math.min(cr.width - w - 4, x < cr.width / 2 ? x + 16 : x - w - 16)) + 'px';
+    tip.style.top = Math.max(0, Math.min(cr.height - 90, y - 30)) + 'px';
+    tip.classList.add('on');
+  };
+  const oculta = () => { tip.classList.remove('on'); $$('.blip.sel', caja).forEach((x) => x.classList.remove('sel')); };
+  caja.addEventListener('mouseover', (e) => { const g = e.target.closest('.blip'); if (g) muestra(g); });
+  caja.addEventListener('mouseout', (e) => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('.blip')) oculta(); });
+  caja.addEventListener('focusin', (e) => { const g = e.target.closest('.blip'); if (g) muestra(g); });
+  caja.addEventListener('focusout', oculta);
 }
 
 function avisosGenerales() {
@@ -265,6 +344,7 @@ function vExplorar(p) {
   $('#vista').innerHTML = `
   <div class="titular"><div><h2>Oportunidades</h2><p>Convocatorias de los organismos vigilados, comparadas con cada sociedad. Por defecto, las vivas que encajan o son dudosas.</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-csv="filtradas">${ico('download', 'peq')}Excel (CSV)</button><button class="btn" data-ics="filtradas">${ico('calendar', 'peq')}Calendario</button></div></div>
+  <nav class="rapidas" id="rapidas" aria-label="Búsquedas rápidas"></nav>
   <div class="explorar">
     <aside class="filtros panel" id="facetas" aria-label="Filtros"></aside>
     <section>
@@ -301,7 +381,23 @@ function aplicarFiltros(inicial) {
     history.replaceState(null, '', h);
     limite = 60;
   }
-  pintarFacetas(); pintarResultados();
+  pintarFacetas(); pintarResultados(); pintarRapidas();
+}
+// Búsquedas rápidas: atajos a combinaciones de filtros frecuentes, con su recuento. No sustituyen a los filtros.
+const TODO_RES = 'res=ENCAJA,DUDOSA,NO_ENCAJA,DESCARTADA', TODO_PLZ = 'plz=ABIERTO,PENDIENTE,SIN_FECHA,CERRADO';
+const RAPIDAS = [
+  ['Vivas que interesan', ''], ['Encajan', 'res=ENCAJA'], ['Dudosas', 'res=DUDOSA'], ['Por abrir', 'plz=PENDIENTE'],
+  ['De mínimis', 'min=si'], ['Plan de Recuperación', 'mrr=1'], ['Mayor presupuesto', 'ord=presupuesto&asc=0'],
+  ['En mi seguimiento', `${TODO_RES}&${TODO_PLZ}&seg=si`], ['Todo el archivo', `${TODO_RES}&${TODO_PLZ}&ord=registrada&asc=0`],
+];
+function pintarRapidas() {
+  const caja = $('#rapidas'); if (!caja) return;
+  const actual = urlDeFiltros(F); actual.delete('q');
+  caja.innerHTML = RAPIDAS.map(([t, q]) => {
+    const f = filtrosDeUrl(new URLSearchParams(q)); const n = CONV.filter((c) => L.cumple(c, f, S)).length;
+    const on = urlDeFiltros(f).toString() === actual.toString();
+    return `<a href="${hashDe('explorar', new URLSearchParams(q))}" class="${on ? 'activo' : ''}"${on ? ' aria-current="true"' : ''}>${esc(t)}<span class="n">${L.num(n)}</span></a>`;
+  }).join('');
 }
 function pintarFacetas() {
   const fc = L.facetas(CONV, F, S, P.empresas.map((e) => e.clave));
@@ -343,7 +439,7 @@ function pintarResultados() {
   if (modoExplorar === 'tarjetas') { $('#resultados').innerHTML = `<div class="rejilla-conv">${vis.map(tarjeta).join('')}</div>${mas}`; return; }
   const th = (k, t, cls = '') => `<th class="${cls}" data-ordenar="${k}">${t}${F.orden === k ? (F.asc ? ' ▲' : ' ▼') : ''}</th>`;
   $('#resultados').innerHTML = `<div class="panel tabla-env"><table class="tabla"><thead><tr>${th('resultado', 'Resultado')}${th('titulo', 'Convocatoria')}${th('organismo', 'Organismo')}<th>Sociedades</th>${th('cierre', 'Plazo')}${th('presupuesto', 'Presupuesto', 'num')}${th('registrada', 'Registrada', 'num')}<th></th></tr></thead><tbody>
-    ${vis.map((c) => `<tr class="fila" data-abrir="${esc(c.codigo)}"><td>${etqRes(c.resultado)}</td><td class="c-tit"><div class="t">${esc(c.titulo)}</div><div class="chips" style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap"><span class="meta">${esc(c.codigo)}</span>${chipsExtra(c, 3)}</div></td>
+    ${vis.map((c) => `<tr class="fila" data-abrir="${esc(c.codigo)}"><td>${etqRes(c.resultado)}</td><td class="c-tit"><div class="t">${esc(c.titulo)}</div><div class="chips" style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap">${marcaNueva(c)}<span class="meta">${esc(c.codigo)}</span>${chipsExtra(c, 3)}</div></td>
       <td class="c-org">${esc(nombreOrg(c))}<div class="meta">${esc(L.NIVELES[NIV(c)] || '')}</div></td><td>${chipsSoc(c) || '<span class="meta">—</span>'}</td><td>${urgChip(c)}<div class="meta">${c.fin ? 'hasta ' + esc(L.fecha(c.fin)) : ''}</div></td>
       <td class="num">${c.presupuesto != null ? esc(L.euros(c.presupuesto)) : '<span class="meta">n. d.</span>'}</td><td class="num">${esc(L.fecha(c.registrada))}</td><td>${btnSeguir(c)}</td></tr>`).join('')}
   </tbody></table></div>${mas}`;
@@ -384,7 +480,7 @@ function pintarFicha(c, x, conservarScroll) {
     : f.plazo === 'PENDIENTE' && f.inicio ? [L.diasEntre(HOY, f.inicio), 'días para que abra'] : f.plazo === 'CERRADO' ? ['—', 'plazo cerrado'] : ['—', 'sin fecha de cierre en la BDNS'];
   $('#cajon').innerHTML = `
   <div class="cajon-cab">
-    <div class="fila1">${avatar(f)}<div class="org"><b>${esc(nombreOrg(f))}</b><small>${esc(subOrg(f))}</small></div><button class="icono-btn" data-cerrar aria-label="Cerrar la ficha">${ico('x')}</button></div>
+    <div class="fila1">${avatar(f)}<div class="org"><b>${esc(nombreOrg(f))}</b><small>${esc(subOrg(f))}</small></div>${navFicha(f.codigo)}<button class="icono-btn" data-cerrar aria-label="Cerrar la ficha">${ico('x')}</button></div>
     <h2>${esc(f.titulo)}</h2>
     <div class="chips">${etqRes(f.resultado)}${urgChip(f)}${chipsExtra(f, 4)}${f.instrumento ? `<span class="chip">${esc(corto(f.instrumento.toLowerCase(), 40))}</span>` : ''}</div>
     <div class="cajon-acc">
@@ -430,6 +526,21 @@ function pintarFicha(c, x, conservarScroll) {
   </div>`;
   if (scroll) $('#cajon .cajon-cuerpo').scrollTop = scroll;
 }
+// Lista de la vista actual, para pasar de una ficha a la siguiente sin cerrarla.
+function listaContexto() {
+  const v = ruta().vista;
+  if (v === 'explorar') return filtradas();
+  if (v === 'seguimiento') return L.ordenar(CONV.filter((c) => enSeg(c.codigo)), 'cierre', true);
+  return L.ordenar(CONV.filter(L.esViva), 'cierre', true);
+}
+function navFicha(codigo) {
+  const n = L.vecinos(listaContexto(), codigo); if (!n || n.total < 2) return '';
+  return `<div class="cajon-nav"><button class="icono-btn" data-nav-ficha="${esc(n.anterior)}" aria-label="Convocatoria anterior (←)"${n.anterior ? '' : ' disabled'}>${ico('left')}</button><span>${n.pos} de ${n.total}</span><button class="icono-btn" data-nav-ficha="${esc(n.siguiente)}" aria-label="Convocatoria siguiente (→)"${n.siguiente ? '' : ' disabled'}>${ico('right')}</button></div>`;
+}
+function pasarFicha(paso) {
+  const k = $('#cajon').dataset.k; const n = k && L.vecinos(listaContexto(), k); if (!n) return;
+  const destino = paso < 0 ? n.anterior : n.siguiente; if (destino) cambiarParam('c', destino);
+}
 function gestionHtml(f, it) {
   if (!it) return `<div class="bloque gestion"><h3>${ico('kanban', 'peq')}Mi gestión</h3><p style="margin:0 0 10px">Siga esta convocatoria para organizar su preparación: etapa, responsable, fecha límite interna, notas y la lista de documentación con su avance.</p><button class="btn primario" data-seguir="${esc(f.codigo)}">${ico('plus', 'peq')}Añadir al seguimiento</button><p class="meta">Se guarda solo en este navegador: no se publica ni se envía a ningún sitio.</p></div>`;
   const pc = L.progresoChecklist(it, CFG.checklist);
@@ -456,7 +567,7 @@ function marcarGuardado() { const g = $('#guardado'); if (g) { g.style.opacity =
 // ---------- SEGUIMIENTO (tablero)
 function vSeguimiento() {
   const vivasSin = L.ordenar(CONV.filter((c) => L.esViva(c) && !enSeg(c.codigo)), 'cierre', true);
-  const col = (id, nombre, ayuda, lista) => `<div class="columna" data-columna="${id}"><div class="col-cab"><div><b>${esc(nombre)}</b><small>${esc(ayuda)}</small></div><span class="n">${lista.length}</span></div>${lista.map((c) => tarjetaK(c)).join('') || '<div class="meta" style="padding:8px 4px">Arrastre aquí</div>'}</div>`;
+  const col = (id, nombre, ayuda, lista) => `<div class="columna" data-columna="${id}" style="--c:var(${COLOR_ETAPA[id] || '--text'})"><div class="col-cab"><div><b>${esc(nombre)}</b><small>${esc(ayuda)}</small></div><span class="n">${lista.length}</span></div>${lista.map((c) => tarjetaK(c)).join('') || '<div class="meta" style="padding:8px 4px">Arrastre aquí</div>'}</div>`;
   const porEtapa = (id) => L.ordenar(CONV.filter((c) => S.items[c.codigo] && S.items[c.codigo].etapa === id), 'cierre', true);
   $('#vista').innerHTML = `
   <div class="titular"><div><h2>Seguimiento</h2><p>Arrastre las convocatorias entre columnas o cambie la etapa desde su ficha. <b>Se guarda solo en este navegador</b>: no se publica ni se envía a ningún sitio.</p></div>
@@ -554,7 +665,7 @@ function vAnalisis() {
   const tile = (t, v, pie) => `<div class="kpi" style="cursor:default"><div class="k-cab">${esc(t)}</div><div class="k-num">${v}</div><div class="k-pie">${esc(pie)}</div></div>`;
   $('#vista').innerHTML = `
   <div class="titular"><div><h2>Análisis</h2><p>Qué publica cada organismo, qué parte interesa al grupo y cómo evoluciona, desde el ${esc(L.fecha(P.resumen.desde))}.</p></div></div>
-  <div class="kpis" style="margin-bottom:16px">
+  <div class="kpis analisis-kpis">
     ${tile('Publicadas en España', L.num(P.publicadas), 'en la BDNS en el periodo')}
     ${tile('De organismos vigilados', L.num(CONV.length), Math.round((CONV.length / Math.max(1, P.publicadas)) * 1000) / 10 + ' % del total')}
     ${tile('Dirigidas a empresas', L.num(noDesc.length), 'no descartadas en el primer filtro')}
@@ -574,8 +685,8 @@ function vAnalisis() {
 }
 function dibujar() {
   const base = (extra) => Object.assign({
-    paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { family: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif', size: 12, color: css('--text-2') },
-    margin: { l: 10, r: 16, t: 8, b: 36 }, hoverlabel: { bgcolor: css('--surface'), bordercolor: css('--border'), font: { color: css('--text') } },
+    paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { family: 'Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif', size: 12.5, color: css('--text-2') },
+    margin: { l: 44, r: 16, t: 8, b: 36 }, hoverlabel: { bgcolor: css('--surface'), bordercolor: css('--border'), font: { color: css('--text') } },
     xaxis: { gridcolor: css('--grid'), zeroline: false, automargin: true }, yaxis: { gridcolor: css('--grid'), zeroline: false, automargin: true },
     legend: { orientation: 'h', y: -0.18, x: 0 }, bargap: 0.28, separators: ',.',
   }, extra || {});
@@ -597,11 +708,11 @@ function dibujar() {
     marker: { color: css(COL[r]), line: { color: css('--surface'), width: 1 } }, hovertemplate: '%{x} · ' + L.RESULTADOS[r].nombre + ': %{y}<extra></extra>' })), base({ barmode: 'stack' }), CFGP);
   const tc = {}; for (const c of noDesc) for (const t of c.temas) tc[t] = (tc[t] || 0) + 1;
   const temas = Object.keys(tc).sort((a, b) => tc[a] - tc[b]).slice(-12);
-  if (temas.length) Plotly.react('g-temas', [{ type: 'bar', orientation: 'h', y: temas, x: temas.map((t) => tc[t]), marker: { color: css('--n-local') }, hovertemplate: '%{y}: %{x}<extra></extra>' }], base({ showlegend: false, xaxis: { gridcolor: css('--grid'), dtick: 1 } }), CFGP);
+  if (temas.length) Plotly.react('g-temas', [{ type: 'bar', orientation: 'h', y: temas, x: temas.map((t) => tc[t]), marker: { color: css('--accent') }, hovertemplate: '%{y}: %{x}<extra></extra>' }], base({ showlegend: false, xaxis: { gridcolor: css('--grid'), dtick: 1 } }), CFGP);
   else $('#g-temas').innerHTML = '<p class="vacio">Ninguna convocatoria menciona los temas de interés.</p>';
   const pz = {}; for (const c of CONV.filter(L.esViva)) { const k = nombreOrg(c); pz[k] = (pz[k] || 0) + (c.presupuesto || 0); }
   const tp = Object.keys(pz).filter((k) => pz[k] > 0).sort((a, b) => pz[a] - pz[b]).slice(-10);
-  if (tp.length) Plotly.react('g-presu', [{ type: 'bar', orientation: 'h', y: tp.map((t) => corto(t, 38)), x: tp.map((t) => pz[t]), customdata: tp.map((t) => [t, L.euros(pz[t])]), marker: { color: css('--n-autonomica') },
+  if (tp.length) Plotly.react('g-presu', [{ type: 'bar', orientation: 'h', y: tp.map((t) => corto(t, 38)), x: tp.map((t) => pz[t]), customdata: tp.map((t) => [t, L.euros(pz[t])]), marker: { color: css('--text') },
     hovertemplate: '%{customdata[0]}<br>%{customdata[1]}<extra></extra>' }], base({ showlegend: false, xaxis: { gridcolor: css('--grid'), tickformat: '~s', ticksuffix: ' €' } }), CFGP);
   else $('#g-presu').innerHTML = '<p class="vacio">Las convocatorias vivas no indican presupuesto.</p>';
   $('#g-org').on && $('#g-org').on('plotly_click', (e) => { const org = e.points[0].customdata; ir('explorar', 'q=' + encodeURIComponent(org) + '&res=ENCAJA,DUDOSA&plz=ABIERTO,PENDIENTE,SIN_FECHA,CERRADO'); });
@@ -720,6 +831,7 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('button, a, [data-abrir], li[data-i]');
   if (!t) return;
   const d = t.dataset;
+  if (d.navFicha !== undefined) { if (d.navFicha) cambiarParam('c', d.navFicha); return; }
   if (d.seguir) { e.stopPropagation(); enSeg(d.seguir) ? dejarDeSeguir(d.seguir) : seguir(d.seguir); return; }
   if (d.dejar) { dejarDeSeguir(d.dejar); return; }
   if (d.ir) { ir(d.ir, d.q || ''); return; }
@@ -752,6 +864,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Enter' && e.target.matches('[data-abrir][tabindex]')) cambiarParam('c', e.target.dataset.abrir);
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && $('#cajon').classList.contains('on') && !e.target.matches('input, textarea, select')) { e.preventDefault(); pasarFicha(e.key === 'ArrowLeft' ? -1 : 1); return; }
   if (e.key === '/' && !e.target.matches('input, textarea, select')) { const q = $('#q'); if (q) { e.preventDefault(); q.focus(); } else { e.preventDefault(); abrirPaleta(); } }
 });
 // Cambios en «Mi gestión»: se guardan al momento.

@@ -181,6 +181,49 @@ export function alDia(c, hoy) {
   return r;
 }
 
+// ---------- radar de Inicio y navegación entre fichas
+export const SECTORES_RADAR = ['ESTADO', 'AUTONOMICA', 'LOCAL', 'OTROS'];
+export const ANILLOS_RADAR = [7, 30, 90];
+/** Radio (0 a 1) de un punto a `dias` del cierre: escala raíz, para separar lo cercano; 90 días o más, en el anillo exterior. */
+export const radioRadar = (dias) => 0.16 + 0.68 * Math.sqrt(Math.min(Math.max(dias, 0), 90) / 90);
+
+/**
+ * Posición de cada convocatoria en el radar: el centro es hoy y el radio, los días hasta el cierre; el sector, el nivel
+ * de la administración; el tamaño (0 a 1), el presupuesto en escala logarítmica. Sin fecha de cierre o a más de 90 días,
+ * en la banda exterior. `hueco`: aún no ha abierto. Dentro de un sector los puntos se reparten por igual, en orden de
+ * código, para que no se tapen.
+ */
+export function radar(lista) {
+  const grupos = {};
+  for (const c of lista) { const s = SECTORES_RADAR.includes(c.nivel) ? c.nivel : 'OTROS'; (grupos[s] = grupos[s] || []).push(c); }
+  const r = [];
+  SECTORES_RADAR.forEach((s, i) => {
+    const g = (grupos[s] || []).slice().sort((a, b) => (a.codigo < b.codigo ? -1 : a.codigo > b.codigo ? 1 : 0));
+    let previo = null, desplazado = false;
+    g.forEach((c, k) => {
+      const dias = c.dias == null ? null : c.dias;
+      const exterior = dias == null || dias > 90;
+      // Vecinas con casi el mismo plazo: una de cada dos se separa un poco hacia fuera para que no se tapen.
+      const separa = !exterior && previo != null && Math.abs(dias - previo) <= 3 && !desplazado;
+      desplazado = separa; previo = exterior ? null : dias;
+      r.push({
+        codigo: c.codigo, sector: s, dias, exterior, hueco: c.plazo === 'PENDIENTE',
+        r: exterior ? 0.92 : radioRadar(dias) + (separa ? 0.06 : 0),
+        a: -Math.PI / 2 + (i + (k + 1) / (g.length + 1)) * (Math.PI / 2),
+        tam: c.presupuesto ? Math.max(0, Math.min(1, (Math.log10(c.presupuesto) - 5) / 4)) : 0.25,
+      });
+    });
+  });
+  return r;
+}
+
+/** Anterior y siguiente de `codigo` en `lista` (para recorrer las fichas sin cerrarlas), con su posición. */
+export function vecinos(lista, codigo) {
+  const i = lista.findIndex((c) => c.codigo === codigo);
+  if (i < 0) return null;
+  return { pos: i + 1, total: lista.length, anterior: i > 0 ? lista[i - 1].codigo : '', siguiente: i < lista.length - 1 ? lista[i + 1].codigo : '' };
+}
+
 // ---------- seguimiento (se guarda solo en el navegador)
 export const estadoVacio = () => ({ v: 1, items: {}, ultimaVisita: '', visitaAnterior: '' });
 
