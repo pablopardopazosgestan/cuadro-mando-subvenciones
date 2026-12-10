@@ -1,0 +1,83 @@
+name: Actualizar y publicar
+
+# De lunes a viernes a las 06:05 UTC (07:05 en invierno y 08:05 en verano en Madrid) y a mano
+# («Run workflow»). Pasos: pruebas → lectura de la BDNS y clasificación → cuadro de mando →
+# commit de datos/ y sitio/datos/ → GitHub Pages. Si fallan las pruebas no se publica nada.
+# Si falla la BDNS se publica con los datos anteriores, el error queda visible en el cuadro y la
+# ejecución termina en rojo para que GitHub avise por correo.
+on:
+  schedule:
+    - cron: "5 6 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dias:
+        description: "Días hacia atrás que se leen de la BDNS (por defecto 7)"
+        required: false
+        default: "7"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: actualizar
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    outputs:
+      resultado: ${{ steps.datos.outputs.resultado }}
+      subido: ${{ steps.subido.outputs.subido }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Pruebas (si fallan, no se publica)
+        run: npm test
+      - name: Leer la BDNS y clasificar
+        id: datos
+        run: |
+          if node cuadro/actualizar.ts --dias "${{ github.event.inputs.dias || '7' }}"; then
+            echo "resultado=ok" >> "$GITHUB_OUTPUT"
+          else
+            echo "resultado=error" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Generar el cuadro de mando
+        run: node cuadro/generar.ts
+      - name: Comprobar de nuevo la privacidad con los datos nuevos
+        run: node --test pruebas/cuadro.test.ts
+      - name: Guardar datos en el repositorio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add datos sitio/datos
+          if git diff --cached --quiet; then echo "Sin cambios"; else
+            git commit -m "Actualización automática $(date -u +%Y-%m-%d\ %H:%M) UTC"
+            git push
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+      - id: subido
+        run: echo "subido=si" >> "$GITHUB_OUTPUT"
+      - name: Resultado
+        run: |
+          node -e "const e=require('./datos/ejecuciones.json');const u=e[e.length-1];console.log(u.resultado+': '+u.mensaje)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.datos.outputs.resultado }}" != "ok" ]; then echo "::error::La lectura de la BDNS falló; se publica con los datos anteriores."; exit 1; fi
+
+  publicar:
+    needs: actualizar
+    if: always() && needs.actualizar.outputs.subido == 'si'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - id: despliegue
+        uses: actions/deploy-pages@v4
