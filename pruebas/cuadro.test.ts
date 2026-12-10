@@ -54,8 +54,14 @@ test('el modelo no lleva las columnas internas (Decisión, Nota)', () => {
   assert.ok(!j.includes('Presentada') && !j.includes('nota interna de prueba'));
 });
 
-// Lo que no puede aparecer en ningún fichero del repositorio público.
-const PROHIBIDO = [/\b70 ?%/, /\b30 ?%/, /organigrama/i, /@gestan/i, /@gmail/i, /\bElena\b/, /\bTom[aá]s\b/, /\bVicky\b/, /Financiero/, /socio privado/i, /\bplantilla de \d+/i, /\b117 (personas|trabajadores)/i];
+// Lo que no puede aparecer en el código ni en la documentación del repositorio público. Los datos
+// (datos/, sitio/datos/) son texto de la BDNS, que puede contener cualquier nombre: se comprueban por
+// estructura en las pruebas siguientes.
+const PROHIBIDO = [
+  /(socio|propiedad|participaci[oó]n|capital|accionista)[^.\n]{0,40}\b(30|70) ?%/i, /\b(30|70) ?% (de|del) (la )?(propiedad|capital|participaci)/i,
+  /organigrama/i, /@gestan/i, /@gmail/i, /\bElena\b/, /\bTom[aá]s\b/, /\bVicky\b/, /\bFinanciero\b/, /socio privado/i,
+  /\bplantilla de \d+/i, /\b117 (personas|trabajadores)/i,
+];
 
 function ficheros(dir: string): string[] {
   const r: string[] = [];
@@ -67,14 +73,29 @@ function ficheros(dir: string): string[] {
   return r;
 }
 
-test('privacidad: ningún fichero publicado lleva datos internos del grupo', () => {
+test('privacidad: ni el código ni la documentación llevan datos internos del grupo', () => {
   const malos: string[] = [];
   for (const p of ficheros(RAIZ.replace(/\/$/, ''))) {
-    if (p.endsWith('pruebas/cuadro.test.ts')) continue; // esta lista
+    const rel = p.slice(RAIZ.length);
+    if (rel === 'pruebas/cuadro.test.ts' || rel.startsWith('datos/') || rel.startsWith('sitio/datos/') || rel.startsWith('pruebas/datos/')) continue;
     const t = readFileSync(p, 'utf8');
-    for (const re of PROHIBIDO) if (re.test(t)) malos.push(p.slice(RAIZ.length) + ' → ' + re);
+    for (const re of PROHIBIDO) if (re.test(t)) malos.push(rel + ' → ' + re);
   }
   assert.deepEqual(malos, []);
+});
+
+test('privacidad: los datos publicados no llevan decisiones, notas ni seguimiento', () => {
+  const prohibidas = ['Decisión', 'decision', 'Nota', 'notas', 'seguimiento', 'etapa', 'responsable'];
+  const revisar = (j: unknown, ruta: string) => {
+    if (Array.isArray(j)) { j.forEach((x, i) => revisar(x, ruta + '[' + i + ']')); return; }
+    if (j && typeof j === 'object') for (const k of Object.keys(j)) {
+      assert.ok(prohibidas.indexOf(k) < 0 || ruta.startsWith('cliente'), 'campo interno «' + k + '» en ' + ruta);
+      revisar((j as { [k: string]: unknown })[k], ruta ? ruta + '.' + k : k);
+    }
+  };
+  if (existsSync(RAIZ + 'sitio/datos/panel.json')) revisar(JSON.parse(readFileSync(RAIZ + 'sitio/datos/panel.json', 'utf8')), '');
+  const dir = RAIZ + 'sitio/datos/fichas/';
+  if (existsSync(dir)) for (const n of readdirSync(dir).slice(0, 2000)) revisar(JSON.parse(readFileSync(dir + n, 'utf8')), n);
 });
 
 test('privacidad: el registro publicado solo tiene las columnas que escribe el sistema', () => {

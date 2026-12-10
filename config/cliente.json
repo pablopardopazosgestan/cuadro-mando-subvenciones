@@ -1,0 +1,25 @@
+{
+  "producto": "Radar de Subvenciones",
+  "cliente": "Grupo Gestán",
+  "descripcion": "Convocatorias de ayudas públicas que encajan con las sociedades del grupo, detectadas cada día laborable en la Base de Datos Nacional de Subvenciones.",
+  "diasPronto": 10,
+  "etapas": [
+    { "id": "estudio", "nombre": "En estudio", "ayuda": "Se están leyendo las bases" },
+    { "id": "preparando", "nombre": "Preparando", "ayuda": "Se reúne la documentación" },
+    { "id": "presentada", "nombre": "Presentada", "ayuda": "Solicitud registrada, a la espera" },
+    { "id": "concedida", "nombre": "Concedida", "ayuda": "Resolución favorable" },
+    { "id": "denegada", "nombre": "Denegada", "ayuda": "Resolución desfavorable" },
+    { "id": "descartada", "nombre": "Descartada", "ayuda": "No se presenta" }
+  ],
+  "checklist": [
+    "Leer las bases y confirmar los requisitos",
+    "Confirmar el tamaño de empresa (declaración pyme)",
+    "Certificado de estar al corriente con la AEAT",
+    "Certificado de estar al corriente con la Seguridad Social",
+    "Declaración de otras ayudas y de mínimis recibidas",
+    "Memoria técnica del proyecto",
+    "Presupuesto y ofertas de proveedores",
+    "Poder del representante y certificado digital",
+    "Presentar en la sede electrónica y guardar el justificante"
+  ]
+}

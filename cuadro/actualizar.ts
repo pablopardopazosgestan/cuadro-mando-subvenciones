@@ -3,6 +3,7 @@
 //
 //   node cuadro/actualizar.ts                 últimos 7 días (o 90 si el registro está vacío)
 //   node cuadro/actualizar.ts --dias 30       ventana a medida
+//   node cuadro/actualizar.ts --completar 2000  completa hasta 2.000 fichas antiguas (por defecto 150)
 //
 // Solo lee datos públicos de la API de la BDNS. Si falla, deja el error en datos/estado.json,
 // conserva los datos anteriores y termina con código 1 (la página se publica igual, con el aviso).
@@ -14,7 +15,8 @@ import type { Valor } from '../src/libro.ts';
 import { aPedir, fusionar, leerListado } from '../src/registro.ts';
 import { CRITERIOS_BORRADOR as CR, EMPRESAS_BORRADOR as EMP } from '../src/perfil-borrador.ts';
 import type { DetalleBDNS, ResumenBDNS } from '../src/tipos.ts';
-import type { Ejecucion, Extra } from './modelo.ts';
+import { VERSION_EXTRA, extraDe } from './modelo.ts';
+import type { DetalleCompleto, Ejecucion, Extra } from './modelo.ts';
 
 const API = 'https://www.infosubvenciones.es/bdnstrans/api';
 const UA = 'cuadro-mando-subvenciones (+https://github.com/pablopardopazosgestan/cuadro-mando-subvenciones)';
@@ -55,6 +57,8 @@ async function main(): Promise<void> {
   const extra = leer<{ [k: string]: Extra }>('extra.json', {});
   const ejecuciones = leer<Ejecucion[]>('ejecuciones.json', []);
   const porDia = leer<{ [fecha: string]: number }>('publicadas-por-dia.json', {});
+  const ic = process.argv.indexOf('--completar');
+  const maxCompletar = ic > 0 ? Number(process.argv[ic + 1]) : 150;
   const i = process.argv.indexOf('--dias');
   const dias = i > 0 ? Number(process.argv[i + 1]) : registro.filas.length ? 7 : 90;
   const desdeIso = new Date(Date.parse(hoy + 'T12:00:00Z') - dias * 86400000).toISOString().slice(0, 10);
@@ -110,9 +114,20 @@ async function main(): Promise<void> {
     const f = fusionar(conCabecera, detalles, EMP, CR, perfil, hoy);
     for (const d of detalles) {
       const c = clasificar(d, EMP, CR, hoy);
-      const porEmpresa: Extra['porEmpresa'] = {};
-      for (const e of c.porEmpresa) porEmpresa[e.empresa] = e.resultado;
-      extra[c.codigo] = { nivel: d.organo.nivel1 || niveles[c.codigo] || (extra[c.codigo] || { nivel: '' }).nivel, porEmpresa, finalidad: d.descripcionFinalidad || '' };
+      extra[c.codigo] = extraDe(d as DetalleCompleto, c, niveles[c.codigo] || (extra[c.codigo] || { nivel: '' }).nivel);
+    }
+    // 5 · Fichas antiguas sin el contenido actual (documentos, anuncios, mínimis…): se completan poco a
+    // poco, primero las que encajan o son dudosas. No cambia el registro, solo extra.json.
+    const prioridad = (fila: Valor[]) => (fila[5] === 'ENCAJA' || fila[5] === 'DUDOSA' ? 0 : fila[5] === 'NO_ENCAJA' ? 1 : 2);
+    const completar = registro.filas.filter((fila) => fila[0] && (!extra[String(fila[0])] || extra[String(fila[0])].v !== VERSION_EXTRA))
+      .sort((a, b) => prioridad(a) - prioridad(b)).slice(0, maxCompletar).map((fila) => String(fila[0]));
+    let completadas = 0;
+    for (const k of completar) {
+      try {
+        const d = (await pedir('/convocatorias?vpd=GE&numConv=' + encodeURIComponent(k))).cuerpo as DetalleCompleto | null;
+        if (d && d.codigoBDNS) { extra[k] = extraDe(d, clasificar(d, EMP, CR, hoy), (extra[k] || { nivel: '' }).nivel); completadas++; }
+      } catch { /* se reintenta en la próxima ejecución */ }
+      await esperar(150);
     }
     ej.porResultado = f.porResultado;
     ej.avisos = f.avisos.length;
@@ -121,7 +136,8 @@ async function main(): Promise<void> {
     escribir('extra.json', extra);
     escribir('publicadas-por-dia.json', porDia);
     ej.mensaje = unicas + ' convocatorias en la BDNS del ' + ej.desde + ' al ' + ej.hasta + '; ' + p.nuevos.length + ' nuevas de los organismos vigilados, ' +
-      p.revisar.length + ' revisadas' + (p.pospuestas ? ' (' + p.pospuestas + ' quedan para otro día)' : '') + (ej.errores ? '; ' + ej.errores + ' detalles sin respuesta' : '') + '.';
+      p.revisar.length + ' revisadas' + (p.pospuestas ? ' (' + p.pospuestas + ' quedan para otro día)' : '') + (ej.errores ? '; ' + ej.errores + ' detalles sin respuesta' : '') +
+      (completadas ? '; ' + completadas + ' fichas antiguas completadas' : '') + '.';
   } catch (e) {
     ej.resultado = 'error';
     ej.mensaje = String(e instanceof Error ? e.message : e);

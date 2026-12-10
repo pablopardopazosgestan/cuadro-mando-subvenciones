@@ -1,46 +1,72 @@
-# Cuadro de mando de subvenciones
+# Radar de Subvenciones
 
-Convocatorias de subvenciones publicadas en la **Base de Datos Nacional de Subvenciones (BDNS)** que pueden
-encajar con las sociedades del grupo (Acttia, Conteco y GSA), clasificadas con **reglas fijas, sin IA**, y
-actualizadas de lunes a viernes.
+Herramienta de trabajo para quien gestiona las subvenciones de una empresa o grupo. Lee cada día laborable la
+**Base de Datos Nacional de Subvenciones (BDNS)** y compara cada convocatoria de los organismos vigilados con
+el perfil de cada sociedad (Acttia, Conteco y GSA en esta instalación). Usa **reglas fijas, sin IA**, y cada
+resultado dice su motivo.
 
 **Enlace:** https://pablopardopazosgestan.github.io/cuadro-mando-subvenciones/
 
-## Qué muestra
+## Qué hace por la persona a cargo
 
-- **Resumen:** las que encajan y siguen vivas, las dudosas, las que cierran en 10 días o menos, las que aún
-  no han abierto, las nuevas de la semana y el presupuesto total en juego. Cada tarjeta filtra la tabla.
-- **Calendario de plazos:** de inicio a cierre, con la línea de hoy.
-- **Convocatorias:** tabla filtrable (resultado, plazo, sociedad, organismo, tema, texto) y ordenable; al
-  pulsar una fila se ve el motivo, el resultado por sociedad y la finalidad. Los filtros quedan en el enlace.
-  Descarga en CSV e impresión.
-- **Análisis:** convocatorias por semana y resultado, qué filtra el sistema, organismos y temas.
-- **Perfil y reglas, y estado** de cada actualización.
+- **Inicio:** saludo con lo que pide atención hoy, seis indicadores, próximos plazos, su seguimiento, el
+  embudo de lo que filtra el radar, oportunidades destacadas y las claves de la semana.
+- **Oportunidades:** buscador sin tildes, filtros con recuento (resultado, plazo, sociedad, organismo, tema,
+  régimen de mínimis, fondos europeos, seguimiento), orden y vista en tarjetas o tabla. Los filtros quedan
+  en el enlace, para compartir una búsqueda. Exporta a Excel (CSV) y al calendario (.ics).
+- **Ficha de cada convocatoria:** cuenta atrás y barra del plazo, datos clave, encaje por sociedad con su
+  motivo, **documentos oficiales descargables** (bases, extractos), anuncios en boletines, sede electrónica,
+  ayuda de Estado y mínimis. Botones para seguirla, llevarla al calendario, copiar un resumen, enviarlo por
+  correo e imprimir la ficha.
+- **Seguimiento:** tablero que se arrastra (bandeja → en estudio → preparando → presentada → concedida,
+  denegada o descartada), con prioridad, responsable, fecha límite interna, notas y lista de documentación
+  para cada convocatoria. Exporta a Excel y al calendario; copia de seguridad e importación en JSON.
+- **Calendario:** mes con cierres, aperturas y fechas internas, agenda de 60 días y archivo .ics con aviso
+  tres días antes.
+- **Análisis:** lo publicado por semana y resultado, organismos, administraciones, temas y presupuesto.
+- **Perfil y reglas, estado y fuente:** con qué datos decide, cada actualización y el aviso legal.
+- Buscador rápido (Ctrl/⌘ K), campana de novedades desde la última visita, modo claro y oscuro, móvil e
+  impresión.
+
+**El seguimiento se guarda solo en el navegador** de quien lo usa (localStorage): no se publica ni se envía a
+ningún sitio. Para llevarlo a otro equipo, *Copia de seguridad* e *Importar copia*.
 
 ## Cómo funciona
 
-`.github/workflows/actualizar.yml`: pruebas → `node cuadro/actualizar.ts` (lee la BDNS de los últimos 7
-días, pide el detalle de lo nuevo de los organismos vigilados y lo clasifica) → `node cuadro/generar.ts`
-(`sitio/datos/panel.json`) → commit de `datos/` → GitHub Pages. A mano: pestaña *Actions* → *Actualizar y
-publicar* → *Run workflow* (se puede indicar cuántos días leer).
+`.github/workflows/actualizar.yml`, de lunes a viernes a las 06:05 UTC: pruebas → `node cuadro/actualizar.ts`
+(lee la BDNS de los últimos 7 días, pide el detalle de lo nuevo de los organismos vigilados, lo clasifica y
+completa las fichas antiguas) → `node cuadro/generar.ts` → prueba de privacidad → commit de `datos/` y
+`sitio/datos/` → GitHub Pages. A mano: pestaña *Actions* → *Actualizar y publicar* → *Run workflow*.
 
-- `src/`: núcleo de reglas, **copia exacta** del módulo AM-006 (el mismo código que el flujo de Power
-  Automate que avisa por correo). Si cambia una regla, se cambia allí y se copia aquí.
-- `cuadro/`: actualización, modelo del panel y generador. `sitio/`: página estática (Plotly).
-- `datos/`: registro acumulado (`registro.json`), resultado por sociedad (`extra.json`) y ejecuciones.
+| Carpeta | Contenido |
+|---|---|
+| `src/` | núcleo de reglas, **copia exacta** del módulo AM-006 (el mismo código que el flujo que avisa por correo) |
+| `cuadro/` | `actualizar.ts` (BDNS), `modelo.ts` (cálculos del panel y de las fichas), `generar.ts` |
+| `config/cliente.json` | nombre del producto y del cliente, etapas del seguimiento, lista de documentación, días de «cierra pronto» |
+| `sitio/` | página estática: `index.html`, `app.css`, `logica.js` (lógica pura, probada), `app.js` (vistas) y Plotly |
+| `datos/` | registro acumulado, detalle de cada convocatoria, publicadas por día y ejecuciones |
+| `sitio/datos/` | `panel.json` (lista y resumen) y `fichas/<código>.json` (detalle, se carga al abrir la ficha) |
 
 ```bash
-npm test                          # 35 pruebas, incluida la de privacidad
-node cuadro/actualizar.ts --dias 7
+npm test                                  # 44 pruebas: reglas, modelo, lógica de la página y privacidad
+node cuadro/actualizar.ts --dias 7        # --completar N: fichas antiguas a completar por ejecución
 node cuadro/generar.ts
+python3 -m http.server 8765 --directory sitio   # y abrir http://127.0.0.1:8765
 ```
+
+## Adaptarlo a otra empresa
+
+Perfil de las sociedades y organismos vigilados en `src/perfil-borrador.ts` (en el módulo de origen);
+nombre, etapas y documentación en `config/cliente.json`. El resto no cambia.
 
 ## Qué no se publica
 
 Solo hay datos públicos: las convocatorias de la BDNS y un perfil de las sociedades deducido de fuentes
-públicas. **Las decisiones del grupo sobre cada convocatoria (si interesa, si se presenta) no se publican**:
-viven en el libro interno de SharePoint. `pruebas/cuadro.test.ts` comprueba en cada actualización que ningún
-fichero del repositorio lleva datos internos.
+públicas. **Las decisiones sobre cada convocatoria y el seguimiento no se publican.** `pruebas/cuadro.test.ts`
+comprueba en cada actualización que el código y la documentación no llevan datos internos y que los datos
+publicados no tienen campos de decisión, notas ni seguimiento.
 
-Fuente: BDNS, Ministerio de Hacienda. La clasificación puede equivocarse: la referencia son las bases de cada
+**Origen de los datos:** Intervención General de la Administración del Estado (BDNS, Sistema Nacional de
+Publicidad de Subvenciones y Ayudas Públicas), reutilizados conforme a su aviso legal; la Intervención General
+no participa ni patrocina este servicio. La clasificación es orientativa: la referencia son las bases de cada
 convocatoria.

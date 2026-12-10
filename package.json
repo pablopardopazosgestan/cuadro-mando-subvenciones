@@ -1,9 +1,9 @@
 {
   "name": "cuadro-mando-subvenciones",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Cuadro de mando de convocatorias de subvenciones para el Grupo Gestán (AM-006). Datos públicos de la BDNS; reglas fijas, sin IA.",
+  "description": "Radar de Subvenciones: convocatorias de la BDNS comparadas con cada sociedad del Grupo Gestán (AM-006), con seguimiento, calendario y análisis. Datos públicos; reglas fijas, sin IA.",
   "scripts": {
     "test": "node --test pruebas/*.test.ts",
     "actualizar": "node cuadro/actualizar.ts",
