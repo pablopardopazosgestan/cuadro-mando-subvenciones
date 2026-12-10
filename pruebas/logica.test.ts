@@ -101,6 +101,35 @@ test('la configuración del cliente tiene etapas y documentación', () => {
   assert.equal(new Set(cfg.etapas.map((e: { id: string }) => e.id)).size, cfg.etapas.length);
 });
 
+test('el informe agrupa el seguimiento vigente, conserva fichas ausentes y cuenta una vez cada plazo', () => {
+  const lista = [
+    conv({ codigo: '1', fin: '2026-12-10', presupuesto: 500000 }),
+    conv({ codigo: '2', fin: '2026-12-19' }),
+    conv({ codigo: '3', fin: '2026-12-09' }),
+    conv({ codigo: '4', fin: '2026-12-10' }),
+    conv({ codigo: '5', fin: '2026-12-10' }),
+  ];
+  const items = {
+    '1': { ...L.nuevoItem('preparando', ''), sociedad: 'A', limite: '2026-12-09', importeSolicitado: '100.53' },
+    '2': { etapa: 'estudio', prioridad: 'alta', limite: '2026-12-12', hecho: { 0: true } },
+    '3': { ...L.nuevoItem('presentada', ''), sociedad: 'B', importeSolicitado: '0' },
+    '4': L.nuevoItem('concedida', ''),
+    '6': { ...L.nuevoItem('estudio', ''), sociedad: 'A', limite: '2026-12-20', importeSolicitado: '200.14' },
+  };
+  const opciones = { hoy: '2026-12-10', diasPronto: 10, etapa: '', sociedad: null, checklist: ['Leer bases', 'Preparar memoria'] };
+  const informe = L.informeDireccion(lista, items, opciones);
+  assert.deepEqual(informe.grupos.map((g) => [g.id, g.filas.map((fila) => fila.codigo)]),
+    [['estudio', ['2', '6']], ['preparando', ['1']], ['presentada', ['3']]]);
+  assert.deepEqual(
+    [informe.total, informe.vencePronto, informe.vencidas, informe.importe, informe.conImporte, informe.sinFicha],
+    [4, 2, 1, 300.67, 3, 1],
+  );
+  assert.deepEqual(informe.grupos[0].filas[0].documentos, { hechos: 1, total: 2 });
+  assert.equal(L.informeDireccion(lista, items, { ...opciones, sociedad: 'A', etapa: 'estudio' }).total, 1);
+  assert.equal(L.informeDireccion(lista, items, { ...opciones, sociedad: '' }).total, 1);
+  assert.equal(L.informeDireccion(lista, {}, opciones).total, 0);
+});
+
 test('radar de Inicio: radio por días al cierre, sector por nivel, banda exterior y puntos sin solaparse', () => {
   const pts = L.radar([
     conv({ codigo: '3', nivel: 'LOCAL', dias: 8 }), conv({ codigo: '2', nivel: 'LOCAL', dias: 8 }),

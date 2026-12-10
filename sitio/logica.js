@@ -228,7 +228,7 @@ export function vecinos(lista, codigo) {
 export const estadoVacio = () => ({ v: 1, items: {}, ultimaVisita: '', visitaAnterior: '' });
 
 export function nuevoItem(etapa, ahora) {
-  return { etapa: etapa || 'estudio', prioridad: 'media', responsable: '', notas: '', hecho: {}, propios: [], limite: '', actualizado: ahora || '' };
+  return { etapa: etapa || 'estudio', prioridad: 'media', responsable: '', sociedad: '', importeSolicitado: '', notas: '', hecho: {}, propios: [], limite: '', actualizado: ahora || '' };
 }
 
 /** Une un estado importado con el actual: por convocatoria gana el actualizado más reciente. */
@@ -246,6 +246,47 @@ export function progresoChecklist(item, plantilla) {
   const total = plantilla.length + (item.propios || []).length;
   const hechos = plantilla.filter((_, i) => item.hecho && item.hecho[i]).length + (item.propios || []).filter((p) => p.ok).length;
   return { hechos, total };
+}
+
+export const ETAPAS_INFORME = ['estudio', 'preparando', 'presentada'];
+
+/** El informe cuenta cada convocatoria una vez y usa la sociedad registrada en su seguimiento. */
+export function informeDireccion(lista, items, { hoy, diasPronto, etapa, sociedad, checklist }) {
+  const porCodigo = new Map(lista.map((c) => [String(c.codigo), c]));
+  const grupos = ETAPAS_INFORME.filter((id) => !etapa || id === etapa)
+    .map((id) => ({ id, filas: [] }));
+  const porEtapa = new Map(grupos.map((g) => [g.id, g.filas]));
+  const ordenPrioridad = { alta: 0, media: 1, baja: 2 };
+  let total = 0, vencePronto = 0, vencidas = 0, importe = 0, conImporte = 0, sinFicha = 0;
+
+  for (const [codigo, item] of Object.entries(items)) {
+    const grupo = porEtapa.get(item?.etapa);
+    if (!grupo) continue;
+    const asignada = item.sociedad || '';
+    if (sociedad != null && sociedad !== asignada) continue;
+    const convocatoria = porCodigo.get(codigo);
+    const fechas = [item.limite, convocatoria?.fin]
+      .filter((f) => typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f)).sort();
+    const dias = item.etapa !== 'presentada' && fechas.length ? diasEntre(hoy, fechas[0]) : Infinity;
+    const valor = item.importeSolicitado === '' || item.importeSolicitado == null ? NaN : Number(item.importeSolicitado);
+    const solicitado = Number.isFinite(valor) && valor >= 0 ? valor : null;
+
+    total++;
+    if (dias < 0) vencidas++;
+    else if (dias <= diasPronto) vencePronto++;
+    if (solicitado != null) {
+      importe += Math.round(solicitado * 100);
+      conImporte++;
+    }
+    if (!convocatoria) sinFicha++;
+    grupo.push({ codigo, convocatoria, item, dias, solicitado, documentos: progresoChecklist(item, checklist) });
+  }
+  for (const { filas } of grupos) {
+    filas.sort((a, b) => (a.dias === b.dias ? 0 : a.dias - b.dias)
+      || (ordenPrioridad[a.item.prioridad] ?? 1) - (ordenPrioridad[b.item.prioridad] ?? 1)
+      || a.codigo.localeCompare(b.codigo, 'es', { numeric: true }));
+  }
+  return { grupos, total, vencePronto, vencidas, importe: importe / 100, conImporte, sinFicha };
 }
 
 // ---------- calendario

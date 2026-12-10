@@ -14,6 +14,7 @@ const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v
 const corto = (s, n) => (s.length > n ? s.slice(0, n - 1).trim() + '…' : s);
 const hoyMadrid = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 const fechaHora = (iso) => { try { return new Date(iso).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Madrid' }); } catch { return iso; } };
+const eurosInforme = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
 
 const I = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -64,6 +65,7 @@ let F = L.FILTROS_INICIALES();
 let modoExplorar = localStorage.getItem(CLAVE_VISTA) || 'tarjetas';
 let limite = 60;
 let ultimaVistaPintada = '';
+const filtrosInforme = { sociedad: '*', etapa: '', notas: false };
 const fichas = new Map();
 
 function cargarEstado() {
@@ -76,7 +78,7 @@ function guardar() {
 }
 const enSeg = (k) => !!S.items[k];
 const etapa = (id) => CFG.etapas.find((e) => e.id === id) || { id, nombre: id, ayuda: '' };
-const COLOR_ETAPA = { bandeja: '--text', estudio: '--n-estado', preparando: '--r-dudosa', presentada: '--n-otros', concedida: '--ok', denegada: '--rojo', descartada: '--r-no' };
+const COLOR_ETAPA = { bandeja: '--text-3', estudio: '--n-estado', preparando: '--r-dudosa', presentada: '--n-otros', concedida: '--ok', denegada: '--rojo', descartada: '--r-no' };
 
 // ---------- piezas
 const NIV = (c) => c.nivel || 'OTROS';
@@ -139,8 +141,9 @@ function pintar() {
   if (clave !== ultimaVistaPintada) {
     ultimaVistaPintada = clave;
     NUEVAS = new Set(novedadesActuales().map((c) => c.codigo));
-    $('#titulo-vista').textContent = VISTAS[r.vista].titulo;
-    document.title = VISTAS[r.vista].titulo + ' · ' + CFG.producto;
+    const titulo = r.vista === 'seguimiento' && r.p.has('informe') ? 'Informe de dirección' : VISTAS[r.vista].titulo;
+    $('#titulo-vista').textContent = titulo;
+    document.title = titulo + ' · ' + CFG.producto;
     VISTAS[r.vista].pintar(r.p);
     pintarNav();
     if (!r.p.get('c')) window.scrollTo(0, 0);
@@ -157,7 +160,7 @@ function pintarNav() {
   const pronto = CONV.filter((c) => L.esViva(c) && ['critica', 'pronto'].includes(L.urgencia(c, CFG.diasPronto))).length;
   const nSeg = Object.keys(S.items).length;
   const cuenta = { explorar: [vivas, ''], seguimiento: [nSeg, ''], calendario: [pronto, 'alerta'] };
-  const a = (v) => `<a href="#/${v}" class="${r.vista === v ? 'activo' : ''}">${ico(VISTAS[v].icono)}${VISTAS[v].titulo}${cuenta[v] && cuenta[v][0] ? `<span class="cuenta ${cuenta[v][1]}">${cuenta[v][0]}</span>` : ''}</a>`;
+  const a = (v) => `<a href="#/${v}"${r.vista === v ? ' class="activo" aria-current="page"' : ''}>${ico(VISTAS[v].icono)}${VISTAS[v].titulo}${cuenta[v] && cuenta[v][0] ? `<span class="cuenta ${cuenta[v][1]}">${cuenta[v][0]}</span>` : ''}</a>`;
   $('#nav').innerHTML = ['inicio', 'explorar', 'seguimiento', 'calendario', 'analisis'].map(a).join('') + '<div class="sep"></div>' + ['perfil', 'estado'].map(a).join('');
   const corta = { inicio: 'Inicio', explorar: 'Buscar', seguimiento: 'Tablero', calendario: 'Plazos', analisis: 'Análisis' };
   $('#nav-movil').innerHTML = Object.keys(corta).map((v) => `<a href="#/${v}" class="${r.vista === v ? 'activo' : ''}"${r.vista === v ? ' aria-current="page"' : ''}>${ico(VISTAS[v].icono)}${corta[v]}${v === 'calendario' && pronto ? `<span class="cuenta">${pronto}</span>` : ''}</a>`).join('');
@@ -452,6 +455,7 @@ function abrirFicha(codigo) {
   const cajon = $('#cajon');
   const yaAbierta = cajon.classList.contains('on') && cajon.dataset.k === codigo;
   cajon.dataset.k = codigo;
+  cajon.inert = false;
   if (!yaAbierta) pintarFicha(c, fichas.get(codigo));
   cajon.classList.add('on'); $('#velo').classList.add('on'); document.body.style.overflow = 'hidden';
   if (!fichas.has(codigo)) {
@@ -465,6 +469,8 @@ function cerrarFicha(tocarUrl = true) {
   const cajon = $('#cajon');
   if (!cajon.classList.contains('on')) return;
   cajon.classList.remove('on'); $('#velo').classList.remove('on'); document.body.style.overflow = ''; cajon.dataset.k = '';
+  cajon.inert = true;
+  if ($('#informe-documento')) pintarInforme();
   if (tocarUrl) cambiarParam('c', '');
 }
 function pintarFicha(c, x, conservarScroll) {
@@ -550,6 +556,8 @@ function gestionHtml(f, it) {
       <label>Prioridad<select data-campo="prioridad">${Object.entries(L.PRIORIDADES).map(([k, v]) => `<option value="${k}"${it.prioridad === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       <label>Responsable<input type="text" data-campo="responsable" value="${esc(it.responsable)}" placeholder="Quién la prepara"></label>
       <label>Fecha límite interna<input type="date" data-campo="limite" value="${esc(it.limite)}"></label>
+      <label>Sociedad solicitante<select data-campo="sociedad"><option value="">Sin asignar</option>${opcionesSociedad(it.sociedad)}</select></label>
+      <label>Importe solicitado (€)<input type="number" min="0" step="0.01" inputmode="decimal" data-campo="importeSolicitado" value="${esc(it.importeSolicitado)}" placeholder="Sin registrar"></label>
     </div>
     <label>Notas<textarea data-campo="notas" placeholder="Requisitos clave, dudas para el organismo, importe a solicitar…">${esc(it.notas)}</textarea></label>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><b style="font-size:13px">Documentación (${pc.hechos}/${pc.total})</b><span class="meta">${pc.total ? Math.round((pc.hechos / pc.total) * 100) : 0} %</span></div>
@@ -565,16 +573,32 @@ function gestionHtml(f, it) {
 function marcarGuardado() { const g = $('#guardado'); if (g) { g.style.opacity = '1'; clearTimeout(marcarGuardado.t); marcarGuardado.t = setTimeout(() => { g.style.opacity = '.55'; }, 1200); } }
 
 // ---------- SEGUIMIENTO (tablero)
-function vSeguimiento() {
+function vSeguimiento(p) {
+  if (p.has('informe')) { vInforme(); return; }
+  const scrollTablero = $('.tablero')?.scrollLeft || 0;
   const vivasSin = L.ordenar(CONV.filter((c) => L.esViva(c) && !enSeg(c.codigo)), 'cierre', true);
-  const col = (id, nombre, ayuda, lista) => `<div class="columna" data-columna="${id}" style="--c:var(${COLOR_ETAPA[id] || '--text'})"><div class="col-cab"><div><b>${esc(nombre)}</b><small>${esc(ayuda)}</small></div><span class="n">${lista.length}</span></div>${lista.map((c) => tarjetaK(c)).join('') || '<div class="meta" style="padding:8px 4px">Arrastre aquí</div>'}</div>`;
-  const porEtapa = (id) => L.ordenar(CONV.filter((c) => S.items[c.codigo] && S.items[c.codigo].etapa === id), 'cierre', true);
+  const columnas = [{ id: 'bandeja', nombre: 'Bandeja', ayuda: 'Vivas sin seguimiento', lista: vivasSin },
+    ...CFG.etapas.map((e) => ({ ...e, lista: L.ordenar(CONV.filter((c) => S.items[c.codigo]?.etapa === e.id), 'cierre', true) }))];
+  const col = ({ id, nombre, ayuda, lista }) => `<section class="columna" data-columna="${esc(id)}" style="--c:var(${COLOR_ETAPA[id] || '--text-3'})"><div class="col-cab"><div><h3 tabindex="-1">${esc(nombre)}</h3><small>${esc(ayuda)}</small></div><span class="n">${lista.length}</span></div>${lista.map(tarjetaK).join('') || '<div class="col-vacia">Sin convocatorias</div>'}</section>`;
   $('#vista').innerHTML = `
-  <div class="titular"><div><h2>Seguimiento</h2><p>Arrastre las convocatorias entre columnas o cambie la etapa desde su ficha. <b>Se guarda solo en este navegador</b>: no se publica ni se envía a ningún sitio.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-csv="seguimiento">${ico('download', 'peq')}Excel (CSV)</button><button class="btn" data-ics="seguimiento">${ico('calendar', 'peq')}Calendario</button><button class="btn" data-exportar>${ico('download', 'peq')}Copia de seguridad</button><button class="btn" data-importar>${ico('upload', 'peq')}Importar copia</button></div></div>
+  <div class="titular cab-seguimiento"><div><h2>Seguimiento de subvenciones</h2><p>Cambie la etapa desde la ficha o arrastre las convocatorias. El seguimiento se guarda en este navegador.</p></div>
+    <a class="btn primario" href="#/seguimiento?informe=1">${ico('file', 'peq')}Generar informe de dirección</a></div>
+  <div class="barra-seguimiento">
+    <div class="acciones-seguimiento"><button class="btn" data-csv="seguimiento">${ico('download', 'peq')}Excel (CSV)</button><button class="btn" data-ics="seguimiento">${ico('calendar', 'peq')}Calendario</button></div>
+    <div class="acciones-seguimiento"><button class="btn" data-exportar>${ico('download', 'peq')}Copia de seguridad</button><button class="btn" data-importar>${ico('upload', 'peq')}Importar copia</button></div>
+  </div>
   ${Object.keys(S.items).length ? '' : `<div class="aviso info">${ico('info')}<div>Su tablero está vacío. En la columna <b>Bandeja</b> están las oportunidades vivas: arrástrelas a <b>En estudio</b> o pulse <b>Seguir</b> en cualquier ficha.</div></div>`}
-  <div class="tablero">${col('bandeja', 'Bandeja', 'Vivas sin seguimiento', vivasSin)}${CFG.etapas.map((e) => col(e.id, e.nombre, e.ayuda, porEtapa(e.id))).join('')}</div>
+  <div class="etapas-tablero" role="group" aria-label="Ir a una etapa">${columnas.map(({ id, nombre, lista }) => `<button class="btn peq" style="--c:var(${COLOR_ETAPA[id] || '--text-3'})" data-ir-etapa="${esc(id)}">${esc(nombre)} <b>${lista.length}</b></button>`).join('')}</div>
+  <div class="tablero" role="region" aria-label="Tablero de seguimiento" tabindex="0">${columnas.map(col).join('')}</div>
   ${pieFuente()}`;
+  $('.tablero').scrollLeft = scrollTablero;
+  $$('.etapas-tablero button').forEach((boton) => {
+    boton.addEventListener('click', () => {
+      const columna = $$('.columna').find((c) => c.dataset.columna === boton.dataset.irEtapa);
+      columna.scrollIntoView({ block: 'nearest', inline: 'start' });
+      $('h3', columna).focus({ preventScroll: true });
+    });
+  });
   $$('.tarjeta-k').forEach((t) => {
     t.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', t.dataset.abrir); e.dataTransfer.effectAllowed = 'move'; t.classList.add('arrastrando'); });
     t.addEventListener('dragend', () => t.classList.remove('arrastrando'));
@@ -602,6 +626,7 @@ function tarjetaK(c) {
     <div class="fila-k"><span>${esc(corto(nombreOrg(c), 34))}</span>${etqRes(c.resultado)}</div>
     <h5>${esc(c.titulo)}</h5>
     <div class="fila-k">${urgChip(c)}${it ? `<span title="Documentación">${ico('check', 'peq')} ${pc.hechos}/${pc.total}</span>` : `<span>${esc(c.presupuesto != null ? L.euros(c.presupuesto) : '')}</span>`}</div>
+    ${it?.sociedad ? `<div class="fila-k"><span title="Sociedad solicitante">${ico('building', 'peq')} ${esc(it.sociedad)}</span></div>` : ''}
     ${it && (ini || it.limite) ? `<div class="fila-k">${ini ? `<span class="inicial" title="${esc(it.responsable)}">${esc(ini)}</span>` : '<span></span>'}${it.limite ? `<span>${ico('flag', 'peq')} interno ${esc(L.fechaCorta(it.limite))}</span>` : ''}</div>` : ''}
   </div>`;
 }
@@ -622,6 +647,102 @@ function refrescar() {
   pintar();
   window.scrollTo(0, y);
   if (k) { const c = CONV.find((x) => x.codigo === k); if (c) pintarFicha(c, fichas.get(k), true); }
+}
+
+// ---------- INFORME DE DIRECCIÓN
+function opcionesSociedad(seleccion, adicionales = []) {
+  const nombres = new Set([...P.empresas.map((e) => e.clave), ...adicionales, seleccion].filter((s) => s && s !== '*'));
+  return [...nombres].map((s) => `<option value="${esc(s)}"${s === seleccion ? ' selected' : ''}>${esc(s)}</option>`).join('');
+}
+
+function nombreEtapaInforme(id) {
+  return { estudio: 'En estudio', preparando: 'En proceso', presentada: 'Presentadas' }[id] || etapa(id).nombre;
+}
+
+function vInforme() {
+  const { sociedad, etapa: etapaFiltro, notas } = filtrosInforme;
+  const sociedadesRegistradas = Object.values(S.items).map((it) => it?.sociedad);
+  $('#vista').innerHTML = `
+    <div class="informe-controles">
+      <a class="btn fantasma" href="#/seguimiento">${ico('left', 'peq')}Volver al tablero</a>
+      <form class="informe-filtros" aria-label="Filtros del informe">
+        <label><span id="filtro-informe-sociedad">Sociedad solicitante</span><select name="sociedad" aria-labelledby="filtro-informe-sociedad">
+          <option value="*"${sociedad === '*' ? ' selected' : ''}>Todas las sociedades</option>
+          <option value=""${sociedad === '' ? ' selected' : ''}>Sin sociedad asignada</option>
+          ${opcionesSociedad(sociedad, sociedadesRegistradas)}
+        </select></label>
+        <label><span id="filtro-informe-etapa">Etapa</span><select name="etapa" aria-labelledby="filtro-informe-etapa"><option value="">Todas las etapas del informe</option>
+          ${L.ETAPAS_INFORME.map((id) => `<option value="${id}"${id === etapaFiltro ? ' selected' : ''}>${esc(nombreEtapaInforme(id))}</option>`).join('')}
+        </select></label>
+        <label class="informe-notas-control"><input name="notas" type="checkbox"${notas ? ' checked' : ''}> Incluir notas internas</label>
+      </form>
+      <button class="btn primario" data-imprimir-informe>${ico('print', 'peq')}Imprimir / Guardar PDF</button>
+    </div>
+    <article class="informe-documento" id="informe-documento" aria-label="Informe de dirección"></article>`;
+  const filtros = $('.informe-filtros');
+  filtros.addEventListener('submit', (e) => e.preventDefault());
+  filtros.addEventListener('change', () => {
+    filtrosInforme.sociedad = filtros.elements.sociedad.value;
+    filtrosInforme.etapa = filtros.elements.etapa.value;
+    filtrosInforme.notas = filtros.elements.notas.checked;
+    pintarInforme();
+  });
+  pintarInforme();
+}
+
+function pintarInforme() {
+  const { sociedad, etapa: etapaFiltro, notas } = filtrosInforme;
+  const informe = L.informeDireccion(CONV, S.items, {
+    hoy: HOY, diasPronto: CFG.diasPronto, etapa: etapaFiltro, sociedad: sociedad === '*' ? null : sociedad, checklist: CFG.checklist,
+  });
+  const { grupos, total, vencePronto, vencidas, importe, conImporte, sinFicha } = informe;
+  const ultima = P.ejecuciones[P.ejecuciones.length - 1];
+  const partida = (label, valor, texto, color) => `<div class="informe-kpi" style="--c:var(${color})"><span>${label}</span><strong>${esc(valor)}</strong><small>${texto}</small></div>`;
+  $('#informe-documento').innerHTML = `
+    <header class="informe-cab">
+      <p class="informe-marca">${ico('target')}${esc(CFG.cliente || CFG.producto)}</p>
+      <h2>Informe de dirección</h2>
+      <p>Cartera de subvenciones · ${esc(L.fechaLarga(HOY))}</p>
+      <div class="informe-alcance"><span>${esc(sociedad === '*' ? 'Todas las sociedades' : sociedad || 'Sin sociedad asignada')}</span><span>${esc(etapaFiltro ? nombreEtapaInforme(etapaFiltro) : 'En estudio, en proceso y presentadas')}</span></div>
+    </header>
+    <div class="informe-resumen" aria-label="Resumen ejecutivo">
+      ${partida('Convocatorias', total, 'En el alcance del informe', '--accent')}
+      ${partida('Vencen pronto', vencePronto, `${CFG.diasPronto} días naturales o menos`, '--warn')}
+      ${partida('Plazos vencidos', vencidas, 'En estudio o en proceso', '--bad')}
+      ${partida('Importe solicitado', conImporte ? eurosInforme.format(importe) : '—', `${conImporte} de ${total} con importe registrado`, '--ok')}
+    </div>
+    ${total ? '<p class="meta informe-criterio">Los avisos de plazo cuentan cada convocatoria en estudio o en proceso una sola vez, según su primera fecha límite interna u oficial.</p>' : ''}
+    ${sinFicha ? `<div class="aviso info">${ico('info')}<div>Sin ficha en el catálogo actual: ${sinFicha} ${sinFicha === 1 ? 'convocatoria' : 'convocatorias'}. El informe muestra sus datos de seguimiento.</div></div>` : ''}
+    ${total ? grupos.map(({ id, filas }) => `<section class="informe-grupo" style="--c:var(${COLOR_ETAPA[id]})">
+      <h3>${esc(nombreEtapaInforme(id))} <span>${filas.length}</span></h3>
+      ${filas.length ? filas.map((fila) => detalleInforme(fila, notas)).join('') : '<p class="meta">Sin convocatorias en esta etapa.</p>'}
+    </section>`).join('') : `<div class="informe-vacio vacio">${ico('file')}<p><b>Sin convocatorias en este informe</b><br>Revise los filtros o añada convocatorias al seguimiento.</p></div>`}
+    <footer class="informe-pie">Fuente de las convocatorias: BDNS (IGAE)${ultima ? ' · Última consulta ' + esc(fechaHora(ultima.fecha)) + (ultima.resultado !== 'ok' ? ' (con error)' : '') : ''}. Los datos de gestión proceden del seguimiento de este navegador.</footer>`;
+}
+
+function detalleInforme({ codigo, convocatoria: c, item, dias, solicitado, documentos }, notas) {
+  const campo = (etiqueta, valor) => `<div><dt>${etiqueta}</dt><dd>${esc(valor || '—')}</dd></div>`;
+  const titulo = c ? esc(c.titulo) : 'Convocatoria sin ficha disponible';
+  const urlFicha = '#/seguimiento?' + new URLSearchParams({ informe: '1', c: codigo });
+  const urgencia = dias < 0 ? '<span class="urg critica">Plazo vencido</span>'
+    : dias === 0 ? '<span class="urg critica">Vence hoy</span>'
+    : dias <= CFG.diasPronto ? `<span class="urg pronto">Vence en ${dias} ${dias === 1 ? 'día' : 'días'}</span>` : '';
+  return `<div class="informe-ficha">
+    <div class="informe-ficha-cab"><span class="meta">BDNS ${esc(codigo)}${c ? ' · ' + esc(nombreOrg(c)) : ''}</span>${urgencia}</div>
+    <h4>${c ? `<a href="${esc(urlFicha)}">${titulo}</a>` : titulo}</h4>
+    <dl>
+      ${campo('Sociedad solicitante', item.sociedad || 'Sin asignar')}
+      ${campo('Responsable', item.responsable || 'Sin asignar')}
+      ${campo('Prioridad', L.PRIORIDADES[item.prioridad])}
+      ${campo('Límite interno', L.fecha(item.limite))}
+      ${campo('Cierre oficial', L.fecha(c?.fin))}
+      ${campo('Importe solicitado', solicitado == null ? 'Sin registrar' : eurosInforme.format(solicitado))}
+      ${campo('Documentación', documentos.total ? documentos.hechos + ' de ' + documentos.total + ' tareas' : '')}
+      ${campo('Encaje en el radar', c && L.RESULTADOS[c.resultado]?.nombre)}
+      ${campo('Encaje posible por sociedad', c?.empresas.join(', '))}
+    </dl>
+    ${notas && item.notas ? `<div class="informe-nota"><b>Notas internas</b><p>${esc(item.notas)}</p></div>` : ''}
+  </div>`;
 }
 
 // ---------- CALENDARIO
@@ -813,7 +934,9 @@ function copiaSeguridad() { descargar('radar-seguimiento-' + HOY + '.json', JSON
 // ---------- tema, avisos
 function cambiarTema() {
   const nuevo = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = nuevo; localStorage.setItem(CLAVE_TEMA, nuevo); iconoTema();
+  document.documentElement.dataset.theme = nuevo;
+  $('meta[name="theme-color"]').content = nuevo === 'dark' ? '#0b101b' : '#ffffff';
+  localStorage.setItem(CLAVE_TEMA, nuevo); iconoTema();
   if (ruta().vista === 'analisis' && window.Plotly) dibujar();
 }
 function iconoTema() { $('#b-tema').innerHTML = ico(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon'); }
@@ -839,6 +962,7 @@ document.addEventListener('click', (e) => {
   if (d.ics) { exportarIcs(d.ics); return; }
   if (d.icsUna) { exportarIcs(null, d.icsUna); return; }
   if (d.csv) { exportarCsv(d.csv); return; }
+  if (d.imprimirInforme !== undefined) { window.print(); return; }
   if (d.copiar) { const c = CONV.find((x) => x.codigo === d.copiar); navigator.clipboard.writeText(L.resumenTexto(Object.assign({}, fichas.get(d.copiar) || {}, c), HOY)).then(() => tostada('Resumen copiado'), () => tostada('No se ha podido copiar')); return; }
   if (d.imprimir !== undefined) { document.body.classList.add('imprime-ficha'); window.print(); setTimeout(() => document.body.classList.remove('imprime-ficha'), 500); return; }
   if (d.exportar !== undefined) { copiaSeguridad(); return; }
@@ -871,7 +995,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('input', (e) => {
   const caja = e.target.closest('[data-gestion]'); if (!caja) return;
   const k = caja.dataset.gestion; const it = S.items[k]; if (!it) return;
-  if (e.target.dataset.campo) { it[e.target.dataset.campo] = e.target.value; it.actualizado = new Date().toISOString(); guardar(); marcarGuardado(); }
+  if (e.target.dataset.campo && e.target.validity.valid) { it[e.target.dataset.campo] = e.target.value; it.actualizado = new Date().toISOString(); guardar(); marcarGuardado(); }
 });
 document.addEventListener('change', (e) => {
   const caja = e.target.closest('[data-gestion]'); if (!caja) return;
