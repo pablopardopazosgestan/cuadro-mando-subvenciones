@@ -352,7 +352,7 @@ function pintarResultados() {
 // ---------- FICHA
 function abrirFicha(codigo) {
   const c = CONV.find((x) => x.codigo === codigo);
-  if (!c) { tostada('No se encuentra la convocatoria ' + codigo); cambiarParam('c', ''); return; }
+  if (!c) { tostada('La convocatoria ' + codigo + ' aún no está en el radar: se actualiza de lunes a viernes a primera hora. Mientras, búsquela en la BDNS.'); cambiarParam('c', ''); return; }
   const cajon = $('#cajon');
   const yaAbierta = cajon.classList.contains('on') && cajon.dataset.k === codigo;
   cajon.dataset.k = codigo;

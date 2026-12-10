@@ -12,6 +12,9 @@ import { diasEntre } from './plazos.ts';
 import { temasEn, plano } from './texto.ts';
 
 export const FICHA_BDNS = 'https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/';
+/** Ficha de la convocatoria en el Radar de Subvenciones (cuadro público, GitHub Pages). El correo avisa; el
+ *  Radar sirve para revisarla y seguirla; la decisión oficial va en la columna Decisión (Pablo, 10/12/2026). */
+export const FICHA_RADAR = 'https://pablopardopazosgestan.github.io/cuadro-mando-subvenciones/#/explorar?c=';
 /** Días de antelación del recordatorio de las marcadas «Interesa». */
 export const DIAS_RECORDATORIO = 10;
 
@@ -306,7 +309,7 @@ function bloque(a: Aviso): string {
     '<p style="margin:14px 0 4px"><b>' + (a.resultado === 'ENCAJA' ? 'Encaja' : 'Dudosa') + (a.nueva ? '' : ' (actualizada)') + '</b> · ' +
       '<a href="' + esc(a.enlace) + '">' + esc(a.codigo) + '</a> · ' + esc(a.titulo) + '</p>',
     '<ul style="margin:0">',
-    '<li>' + esc(a.organismo) + '</li>',
+    '<li>' + esc(a.organismo) + ' · <a href="' + esc(FICHA_RADAR + a.codigo) + '">Ficha en el Radar</a> (documentos, plazo y seguimiento)</li>',
     '<li>' + esc(plazoAviso(a)) + '</li>',
   ];
   if (a.empresas) l.push('<li>Empresas: ' + esc(a.empresas) + '</li>');
@@ -338,6 +341,8 @@ export function textoAviso(f: Fusion, hoy: string): { asunto: string; html: stri
     html.push('<h3 style="margin-top:20px">Marcadas «Interesa» que cierran en ' + DIAS_RECORDATORIO + ' días o menos</h3>');
     for (const a of f.recordatorios) html.push(bloque(a));
   }
-  html.push('<p style="margin-top:20px;color:#666">Para marcar la decisión (Interesa, Descartada, Presentada…), columna Decisión de la hoja AM006_Convocatorias.</p></div>');
+  html.push('<p style="margin-top:20px;color:#666">Para marcar la decisión (Interesa, Descartada, Presentada…), columna Decisión de la hoja AM006_Convocatorias. ' +
+    'El <a href="' + esc(FICHA_RADAR.slice(0, FICHA_RADAR.indexOf('#'))) + '">Radar de Subvenciones</a> sirve para revisarlas (bases, documentos, plazos) y llevar la preparación; ' +
+    'lo que se apunta allí se queda en su navegador.</p></div>');
   return { asunto: 'AM-006 · Subvenciones: ' + partes.join(', '), html: html.join('\n') };
 }
