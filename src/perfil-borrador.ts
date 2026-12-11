@@ -40,8 +40,8 @@ export const EMPRESAS_BORRADOR: Empresa[] = [
     confirmado: true,
   },
   {
-    clave: 'Turismo',
-    nombre: 'Sociedad de alojamiento turístico (Carballo) · pequeña empresa',
+    clave: 'ESPAZO',
+    nombre: 'Espazo Nature Retreat (alojamiento turístico en Razo, Carballo) · pequeña empresa',
     cnae: ['55.20'], // alojamientos turísticos y otros de corta estancia
     secciones: ['I'],
     tamano: 'PYME',
@@ -49,8 +49,8 @@ export const EMPRESAS_BORRADOR: Empresa[] = [
     confirmado: true,
   },
   {
-    clave: 'Café',
-    nombre: 'Sociedad de tostado de café (Carballo) · pequeña empresa',
+    clave: 'LUA',
+    nombre: 'Cafés Lúa, S.L. (tostadero en Bertoa, Carballo) · pequeña empresa',
     cnae: ['10.83'], // elaboración de café, té e infusiones
     secciones: ['C'],
     tamano: 'PYME',
