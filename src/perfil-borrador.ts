@@ -1,4 +1,4 @@
-// AM-006 · Perfil del grupo y criterios. Borrador del 07/12/2026, revisado el 09/12/2026.
+// AM-006 · Perfil del grupo y criterios. Borrador del 07/12/2026; confirmado por Subvenciones el 11/12/2026.
 // En producción vive en las hojas AM006_Empresas y AM006_Criterios del libro (las mantiene
 // Subvenciones); aquí está el inicial, que usa «Preparar libro» y el cuadro de mando público.
 // SOLO datos públicos (Registro Mercantil, web del grupo): este fichero se publica en el
@@ -6,36 +6,56 @@
 
 import type { Criterios, Empresa } from './tipos.ts';
 
-// Sociedades del grupo que pueden pedir ayudas: la matriz y sus dos filiales operativas
-// (Acttia incluye la planta de pélet de As Pontes). CNAE deducidos de datos públicos y tamaño
-// pendiente de confirmar: por eso confirmado: false.
+// Sociedades del grupo que piden ayudas, confirmadas por Subvenciones el 11/12/2026 con lo que
+// declaran en las solicitudes: tamaño (las tres del grupo ambiental, mediana empresa porque
+// consolidan cuentas como grupo; las otras dos, pequeña empresa) y CNAE-2025. Las dos últimas
+// salen aquí por su actividad, sin razón social: su pertenencia al grupo no es pública. Las
+// razones sociales y las notas internas están en perfil-interno.ts, que no se publica.
 export const EMPRESAS_BORRADOR: Empresa[] = [
   {
-    clave: 'Acttia',
-    nombre: 'Acttia Medioambiental, S.L.U. (con la planta de pélet de Biomasa Forestal)',
-    cnae: ['38', '16.29'], // tratamiento y eliminación de residuos; fabricación de pélet
+    clave: 'AM',
+    nombre: 'Acttia Medioambiental, S.L.U. (vertedero de Sobrado y planta de pélet de As Pontes) · mediana empresa',
+    cnae: ['38.32', '16.28'], // depósito en vertederos; fabricación de otros productos de madera
     secciones: ['E', 'C'],
-    tamano: 'PENDIENTE',
-    nuts: ['ES111'], // Sobrado (As Pías), As Pontes, Arteixo
-    confirmado: false,
+    tamano: 'PYME',
+    nuts: ['ES111'], // Sobrado, As Pontes, Arteixo
+    confirmado: true,
   },
   {
-    clave: 'Conteco',
-    nombre: 'Gestán Contenedores de La Coruña, S.L.',
+    clave: 'GC',
+    nombre: 'Gestán Contenedores de La Coruña, S.L. (Conteco) · mediana empresa',
     cnae: ['38.11'], // recogida de residuos no peligrosos
     secciones: ['E'],
-    tamano: 'PENDIENTE',
+    tamano: 'PYME',
     nuts: ['ES111'], // Arteixo (Sabón, Santa Icía), A Coruña (Nostián)
-    confirmado: false,
+    confirmado: true,
   },
   {
     clave: 'GSA',
-    nombre: 'Gestán Servicios Ambientales, S.L. (matriz)',
+    nombre: 'Gestán Servicios Ambientales, S.L. (matriz) · mediana empresa',
     cnae: ['70.10'], // actividades de las sedes centrales
     secciones: ['N'],
-    tamano: 'PENDIENTE',
+    tamano: 'PYME',
     nuts: ['ES111'], // Sabón (Arteixo)
-    confirmado: false,
+    confirmado: true,
+  },
+  {
+    clave: 'Turismo',
+    nombre: 'Sociedad de alojamiento turístico (Carballo) · pequeña empresa',
+    cnae: ['55.20'], // alojamientos turísticos y otros de corta estancia
+    secciones: ['I'],
+    tamano: 'PYME',
+    nuts: ['ES111'],
+    confirmado: true,
+  },
+  {
+    clave: 'Café',
+    nombre: 'Sociedad de tostado de café (Carballo) · pequeña empresa',
+    cnae: ['10.83'], // elaboración de café, té e infusiones
+    secciones: ['C'],
+    tamano: 'PYME',
+    nuts: ['ES111'],
+    confirmado: true,
   },
 ];
 
@@ -44,7 +64,7 @@ export const CRITERIOS_BORRADOR: Criterios = {
     estado: true, // ministerios, CDTI, IDAE, SEPE…
     comunidades: ['GALICIA'], // Xunta: consellerías, INEGA, IGAPE, GAIN…
     // Concellos de los centros del grupo (nombres tal como los escribe la BDNS, sin tildes)
-    locales: ['DIPUTACION PROV. DE A CORUNA', 'CORUNA, A', 'ARTEIXO', 'SOBRADO', 'PONTES DE GARCIA RODRIGUEZ, AS', 'CERCEDA'],
+    locales: ['DIPUTACION PROV. DE A CORUNA', 'CORUNA, A', 'ARTEIXO', 'SOBRADO', 'PONTES DE GARCIA RODRIGUEZ, AS', 'CERCEDA', 'CARBALLO'],
     otrosContiene: ['CORUNA', 'GALICIA'], // Cámara de Comercio de A Coruña, fundaciones públicas gallegas
   },
   // Códigos que no dicen nada del sector del beneficiario: los genéricos que algunas
@@ -60,5 +80,18 @@ export const CRITERIOS_BORRADOR: Criterios = {
     'eficiencia energ', 'aforro', 'ahorro', 'renovable', 'autoconsumo', 'descarboniz', 'hidrogeno', 'hidroxeno',
     'vehicul', 'flota', 'transporte', 'industria', 'contratacion', 'emprego', 'empleo', 'formacion',
     'i+d', 'innovacion', 'digitaliz', 'dixitaliz', 'medio ambiente', 'medioambient', 'ambiental',
+    // Añadidos el 11/12/2026 por las dos sociedades de turismo y café y por lo que ha pedido el grupo
+    'turism', 'aloxamento', 'alojamiento', 'hostaler', 'restauracion', 'cafe', 'alimentari',
+    'conciliacion', 'teletrab', 'igualdad', 'igualdade', 'atraccion de empresas', 'internacionaliz',
   ],
+  // Requisitos de las bases que ninguna sociedad del grupo cumple (comprobado por Subvenciones con
+  // las de 2027; si cambian las bases, se quita la fila).
+  descartes: [
+    { texto: 'pel-emprende invest', motivo: 'exige domicilio fiscal en un concello de la provincia de menos de 10.000 habitantes', empresas: [] },
+    { texto: 'pel-pemes cre/amp', motivo: 'exige domicilio fiscal en un concello de la provincia de menos de 20.000 habitantes', empresas: [] },
+    // Propuesta técnica (11/12/2026, sin confirmar por Subvenciones): la línea de la Diputación para
+    // autónomos no es para sociedades.
+    { texto: 'pel-autonomos', motivo: 'solo para personas autónomas', empresas: [] },
+  ],
+  antecedentes: [],
 };

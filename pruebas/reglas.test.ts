@@ -133,8 +133,23 @@ test('clasificar: con varias empresas manda la que mejor encaja', () => {
   assert.deepEqual(r.porEmpresa.map((x) => x.resultado), ['NO_ENCAJA', 'ENCAJA']);
 });
 
-test('el perfil borrador no está validado y lo dice', () => {
-  assert.ok(EMPRESAS_BORRADOR.every((e) => !e.confirmado));
+test('el perfil está confirmado por Subvenciones: todas pyme y con CNAE', () => {
+  assert.ok(EMPRESAS_BORRADOR.every((e) => e.confirmado && e.tamano === 'PYME' && e.cnae.length > 0 && e.nuts.length > 0));
   const r = clasificar(conv({}), EMPRESAS_BORRADOR, CRITERIOS_BORRADOR, HOY);
-  assert.match(r.porEmpresa[0].motivos.join(' '), /sin validar/);
+  assert.doesNotMatch(r.porEmpresa[0].motivos.join(' '), /sin validar/);
+});
+
+test('descartes y antecedentes: requisito conocido de las bases y notas de ediciones anteriores', () => {
+  const cr = { ...CRITERIOS_BORRADOR, antecedentes: [{ texto: 'economia circular', nota: 'pedida en una edición anterior' }] };
+  const pel = clasificar(conv({ descripcion: 'Programa ... en el año 2028. (PEL-EMPRENDE INVEST/2028)' }), EMPRESAS_BORRADOR, cr, HOY);
+  assert.equal(pel.resultado, 'NO_ENCAJA');
+  assert.match(pel.porEmpresa[0].motivos.join(' '), /menos de 10.000 habitantes/);
+  // Un descarte solo para una empresa deja a las demás
+  const solo = { ...cr, descartes: [{ texto: 'economia circular', motivo: 'antigüedad', empresas: [EMPRESAS_BORRADOR[0].clave] }] };
+  const r = clasificar(conv({ descripcion: 'Ayudas a la economía circular' }), EMPRESAS_BORRADOR, solo, HOY);
+  assert.equal(r.porEmpresa[0].resultado, 'NO_ENCAJA');
+  assert.equal(r.porEmpresa[1].resultado, 'ENCAJA');
+  // El antecedente se enseña y no cambia el resultado
+  assert.equal(r.resultado, 'ENCAJA');
+  assert.deepEqual(r.motivos, ['antecedente: pedida en una edición anterior']);
 });

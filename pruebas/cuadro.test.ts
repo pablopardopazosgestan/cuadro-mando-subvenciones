@@ -27,10 +27,10 @@ for (const d of Object.values(detalle)) {
 }
 const m = construirModelo({ filas: f.filas, extra, ejecuciones: [], empresas: EMP, criterios: CR, hoy: HOY, version: 't', generado: '' });
 
-test('el modelo recoge las 541 convocatorias del lote con el mismo reparto que el flujo', () => {
-  assert.equal(m.convocatorias.length, 541);
+test('el modelo recoge las 544 convocatorias del lote con el mismo reparto que el flujo', () => {
+  assert.equal(m.convocatorias.length, 544);
   const n = (r: string) => m.convocatorias.filter((c) => c.resultado === r).length;
-  assert.deepEqual([n('ENCAJA'), n('DUDOSA'), n('NO_ENCAJA'), n('DESCARTADA')], [4, 8, 16, 513]);
+  assert.deepEqual([n('ENCAJA'), n('DUDOSA'), n('NO_ENCAJA'), n('DESCARTADA')], [8, 1, 19, 516]);
 });
 
 test('resumen coherente con las convocatorias', () => {

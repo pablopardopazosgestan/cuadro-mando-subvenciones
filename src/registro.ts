@@ -318,6 +318,10 @@ function bloque(a: Aviso): string {
   if (a.mismoTitulo.length) l.push('<li><b>Mismo título que ' + esc(a.mismoTitulo.join(', ')) + '</b>: son convocatorias distintas; se diferencian por beneficiarios y presupuesto</li>');
   if (a.temas) l.push('<li>Temas del grupo: ' + esc(a.temas) + '</li>');
   if (a.resultado === 'DUDOSA' && a.motivos) l.push('<li>Por qué es dudosa: ' + esc(a.motivos) + '</li>');
+  else {
+    const notas = a.motivos.split('; ').filter((m: string) => m.indexOf('antecedente: ') === 0).map((m: string) => m.slice(13));
+    if (notas.length) l.push('<li>Antecedentes: ' + esc(notas.join('; ')) + '</li>');
+  }
   l.push('</ul>');
   return l.join('');
 }

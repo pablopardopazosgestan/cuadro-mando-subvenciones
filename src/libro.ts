@@ -2,7 +2,7 @@
 // Código puro: recibe y devuelve matrices de valores. Las llamadas a Excel están solo en los
 // main de los scripts (trampa 4 de Office Scripts: nada de clases ni llamadas en callbacks).
 
-import type { Criterios, Empresa, Tamano } from './tipos.ts';
+import type { Antecedente, Criterios, Descarte, Empresa, Tamano } from './tipos.ts';
 import { planoMayus, plano } from './texto.ts';
 import { EMPRESAS_BORRADOR, CRITERIOS_BORRADOR } from './perfil-borrador.ts';
 
@@ -33,7 +33,7 @@ export const COL = {
 export const N_COLUMNAS_SCRIPT = COL.avisada + 1;
 export const DECISIONES = ['Interesa', 'Descartada', 'Presentada', 'Concedida', 'Denegada'];
 
-export const TIPOS_CRITERIO = ['ESTADO', 'COMUNIDAD', 'LOCAL', 'OTROS', 'COMODIN', 'EXCLUIR', 'INTERES'];
+export const TIPOS_CRITERIO = ['ESTADO', 'COMUNIDAD', 'LOCAL', 'OTROS', 'COMODIN', 'EXCLUIR', 'INTERES', 'DESCARTE', 'ANTECEDENTE'];
 const PARA_QUE: { [t: string]: string } = {
   ESTADO: 'SÍ o NO: vigilar ministerios y organismos del Estado (CDTI, IDAE, SEPE…)',
   COMUNIDAD: 'Comunidad autónoma vigilada, como la escribe la BDNS',
@@ -42,6 +42,8 @@ const PARA_QUE: { [t: string]: string } = {
   COMODIN: 'Código de sector que no dice nada del beneficiario (no excluye)',
   EXCLUIR: 'Palabra del título que hace que NO encaje',
   INTERES: 'Palabra del título que interesa al grupo (sube en el aviso; no cambia el resultado)',
+  DESCARTE: 'Texto del título | motivo | empresas (vacío = todas): requisito de las bases que no se cumple; esas empresas NO encajan',
+  ANTECEDENTE: 'Texto del título | nota: lo que pasó en ediciones anteriores; se enseña, no cambia el resultado',
 };
 
 function texto(v: Valor | undefined): string {
@@ -83,7 +85,7 @@ export function leerEmpresas(filas: Valor[][]): { empresas: Empresa[]; avisos: s
 
 /** Lee AM006_Criterios (con cabecera): una fila por valor. */
 export function leerCriterios(filas: Valor[][]): { criterios: Criterios; avisos: string[] } {
-  const c: Criterios = { ambito: { estado: false, comunidades: [], locales: [], otrosContiene: [] }, sectoresComodin: [], excluir: [], interes: [] };
+  const c: Criterios = { ambito: { estado: false, comunidades: [], locales: [], otrosContiene: [] }, sectoresComodin: [], excluir: [], interes: [], descartes: [], antecedentes: [] };
   const avisos: string[] = [];
   for (let i = 1; i < filas.length; i++) {
     const tipo = planoMayus(texto(filas[i][0]));
@@ -97,6 +99,12 @@ export function leerCriterios(filas: Valor[][]): { criterios: Criterios; avisos:
     else if (tipo === 'COMODIN') c.sectoresComodin.push(valor.toUpperCase());
     else if (tipo === 'EXCLUIR') c.excluir.push(plano(valor));
     else if (tipo === 'INTERES') c.interes.push(plano(valor));
+    else if (tipo === 'DESCARTE' || tipo === 'ANTECEDENTE') {
+      const partes = valor.split('|').map((x: string) => x.trim());
+      if (!partes[0] || !partes[1]) { avisos.push('Fila ' + (i + 1) + ' de AM006_Criterios: ' + tipo + ' necesita «texto | motivo»'); continue; }
+      if (tipo === 'DESCARTE') c.descartes.push({ texto: plano(partes[0]), motivo: partes[1], empresas: lista(partes[2]) });
+      else c.antecedentes.push({ texto: plano(partes[0]), nota: partes[1] });
+    }
     else avisos.push('Fila ' + (i + 1) + ' de AM006_Criterios: tipo «' + texto(filas[i][0]) + '» no reconocido');
   }
   if (!c.ambito.estado && c.ambito.comunidades.length === 0 && c.ambito.locales.length === 0) avisos.push('AM006_Criterios no vigila ningún organismo');
@@ -106,10 +114,10 @@ export function leerCriterios(filas: Valor[][]): { criterios: Criterios; avisos:
 export interface HojaInicial { valores: Valor[][]; anchos: number[]; listas: { columna: number; opciones: string }[] }
 
 /** Contenido inicial de las hojas de configuración, desde el perfil del código. */
-export function hojasIniciales(): { [nombre: string]: HojaInicial } {
+export function hojasIniciales(grupo: Empresa[] = EMPRESAS_BORRADOR, notas: { [clave: string]: string } = {}, extra: { descartes: Descarte[]; antecedentes: Antecedente[] } = { descartes: [], antecedentes: [] }): { [nombre: string]: HojaInicial } {
   const empresas: Valor[][] = [CABECERA_EMPRESAS];
-  for (const e of EMPRESAS_BORRADOR) {
-    empresas.push([e.clave, e.nombre, e.cnae.join(', '), e.secciones.join(', '), e.tamano, e.nuts.join(', '), e.confirmado ? 'SÍ' : 'NO', '']);
+  for (const e of grupo) {
+    empresas.push([e.clave, e.nombre, e.cnae.join(', '), e.secciones.join(', '), e.tamano, e.nuts.join(', '), e.confirmado ? 'SÍ' : 'NO', notas[e.clave] || '']);
   }
   const criterios: Valor[][] = [CABECERA_CRITERIOS];
   const fila = (t: string, v: string) => { criterios.push([t, v, PARA_QUE[t]]); };
@@ -121,6 +129,8 @@ export function hojasIniciales(): { [nombre: string]: HojaInicial } {
   for (const v of cr.sectoresComodin) fila('COMODIN', v);
   for (const v of cr.excluir) fila('EXCLUIR', v);
   for (const v of cr.interes) fila('INTERES', v);
+  for (const d of cr.descartes.concat(extra.descartes)) fila('DESCARTE', d.texto + ' | ' + d.motivo + (d.empresas.length ? ' | ' + d.empresas.join(', ') : ''));
+  for (const a of cr.antecedentes.concat(extra.antecedentes)) fila('ANTECEDENTE', a.texto + ' | ' + a.nota);
   const instrucciones: Valor[][] = [
     ['AM-006 · Vigilancia de subvenciones'],
     ['Cada mañana el flujo «AM-006 Vigilar subvenciones» lee la Base de Datos Nacional de Subvenciones (BDNS), apunta aquí las convocatorias de los organismos vigilados y avisa de las que encajan o son dudosas.'],

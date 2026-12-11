@@ -9722,6 +9722,51 @@
    }
   ]
  },
+ "942329": {
+  "codigoBDNS": "942329",
+  "organo": {
+   "nivel1": "LOCAL",
+   "nivel2": "CARBALLO",
+   "nivel3": "AYUNTAMIENTO DE CARBALLO"
+  },
+  "fechaRecepcion": "2026-11-16",
+  "tipoConvocatoria": "Concesión directa - instrumental",
+  "descripcion": "(concesión directa: título omitido en la prueba)",
+  "tiposBeneficiarios": [
+   {
+    "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+   }
+  ],
+  "sectores": [
+   {
+    "descripcion": "Otras actividades recreativas y de entretenimiento",
+    "codigo": "93.2"
+   }
+  ],
+  "regiones": [
+   {
+    "descripcion": "ES111 - A Coruña"
+   }
+  ],
+  "descripcionFinalidad": "Otras actuaciones de carácter económico",
+  "presupuestoTotal": 8000,
+  "abierto": false,
+  "fechaInicioSolicitud": null,
+  "fechaFinSolicitud": null,
+  "textInicio": "01/01/2026",
+  "textFin": "18/08/2026",
+  "mrr": false,
+  "anuncios": [],
+  "documentos": [
+   {
+    "id": 1556295,
+    "descripcion": "Documento de la convocatoria en español",
+    "nombreFic": "Certificado XGL 21 09 2026 Subvención nominativa AC O Molete PSICOPOP.pdf",
+    "datMod": "2026-11-16",
+    "datPublicacion": "2026-11-16"
+   }
+  ]
+ },
  "942330": {
   "codigoBDNS": "942330",
   "organo": {
@@ -15310,6 +15355,51 @@
    }
   ]
  },
+ "944061": {
+  "codigoBDNS": "944061",
+  "organo": {
+   "nivel1": "LOCAL",
+   "nivel2": "CARBALLO",
+   "nivel3": "AYUNTAMIENTO DE CARBALLO"
+  },
+  "fechaRecepcion": "2026-11-23",
+  "tipoConvocatoria": "Concesión directa - instrumental",
+  "descripcion": "(concesión directa: título omitido en la prueba)",
+  "tiposBeneficiarios": [
+   {
+    "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+   }
+  ],
+  "sectores": [
+   {
+    "descripcion": "Actividades de artes escénicas",
+    "codigo": "90.2"
+   }
+  ],
+  "regiones": [
+   {
+    "descripcion": "ES111 - A Coruña"
+   }
+  ],
+  "descripcionFinalidad": "Cultura",
+  "presupuestoTotal": 50000,
+  "abierto": false,
+  "fechaInicioSolicitud": null,
+  "fechaFinSolicitud": null,
+  "textInicio": "01/01/2026",
+  "textFin": "17/09/2026",
+  "mrr": false,
+  "anuncios": [],
+  "documentos": [
+   {
+    "id": 1561408,
+    "descripcion": "Documento de la convocatoria en español",
+    "nombreFic": "Certificado XGL 05 10 2026 Cultura. Subvención (1).pdf",
+    "datMod": "2026-11-23",
+    "datPublicacion": "2026-11-23"
+   }
+  ]
+ },
  "944063": {
   "codigoBDNS": "944063",
   "organo": {
@@ -15582,6 +15672,51 @@
     "id": 1561449,
     "descripcion": "Documento de la convocatoria en español",
     "nombreFic": "Acuerdo plenario por el que se aprueba el convenio.pdf",
+    "datMod": "2026-11-23",
+    "datPublicacion": "2026-11-23"
+   }
+  ]
+ },
+ "944099": {
+  "codigoBDNS": "944099",
+  "organo": {
+   "nivel1": "LOCAL",
+   "nivel2": "CARBALLO",
+   "nivel3": "AYUNTAMIENTO DE CARBALLO"
+  },
+  "fechaRecepcion": "2026-11-23",
+  "tipoConvocatoria": "Concesión directa - instrumental",
+  "descripcion": "(concesión directa: título omitido en la prueba)",
+  "tiposBeneficiarios": [
+   {
+    "descripcion": "PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA"
+   }
+  ],
+  "sectores": [
+   {
+    "descripcion": "Otras actividades de servicios sociales sin alojamiento",
+    "codigo": "88.9"
+   }
+  ],
+  "regiones": [
+   {
+    "descripcion": "ES111 - A Coruña"
+   }
+  ],
+  "descripcionFinalidad": "Servicios Sociales y Promoción Social",
+  "presupuestoTotal": 6000,
+  "abierto": false,
+  "fechaInicioSolicitud": null,
+  "fechaFinSolicitud": null,
+  "textInicio": "01/01/2026",
+  "textFin": "24/08/2026",
+  "mrr": false,
+  "anuncios": [],
+  "documentos": [
+   {
+    "id": 1561468,
+    "descripcion": "Documento de la convocatoria en español",
+    "nombreFic": "Certificado XGL 21 09 2026 Subvención nominativa Vieiro.pdf",
     "datMod": "2026-11-23",
     "datPublicacion": "2026-11-23"
    }

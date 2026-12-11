@@ -72,7 +72,18 @@ export interface Criterios {
   excluir: string[];
   /** Palabras que marcan interés para el grupo (sin tildes, minúsculas). No cambian la aptitud. */
   interes: string[];
+  /**
+   * Convocatorias que se repiten y que Subvenciones ya sabe que no puede pedir por un requisito
+   * de las bases que la BDNS no recoge (domicilio, antigüedad…). Si el título contiene el texto,
+   * las empresas indicadas (todas si la lista está vacía) no encajan, con ese motivo.
+   */
+  descartes: Descarte[];
+  /** Notas de ediciones anteriores (quién la pidió, por qué se descartó). Se enseñan; no cambian el resultado. */
+  antecedentes: Antecedente[];
 }
+
+export interface Descarte { texto: string; motivo: string; empresas: string[] }
+export interface Antecedente { texto: string; nota: string }
 
 export type Resultado = 'ENCAJA' | 'DUDOSA' | 'NO_ENCAJA' | 'DESCARTADA';
 

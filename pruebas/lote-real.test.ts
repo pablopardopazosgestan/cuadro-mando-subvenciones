@@ -20,28 +20,28 @@ const todas: { [k: string]: Clasificacion } = {};
 for (const k of Object.keys(detalle)) todas[k] = clasificar(detalle[k], EMPRESAS_BORRADOR, CRITERIOS_BORRADOR, HOY);
 const cuenta = (r: string) => Object.keys(todas).filter((k) => todas[k].resultado === r).length;
 
-test('preselección: de 7.680 se piden 541, exactamente las del lote de detalle', () => {
+test('preselección: de 7.680 se piden 544, exactamente las del lote de detalle', () => {
   const pedir = codigosAPedir(listado, CRITERIOS_BORRADOR.ambito, []);
   assert.equal(listado.length, 7680);
-  assert.equal(pedir.length, 541);
+  assert.equal(pedir.length, 544);
   assert.deepEqual(pedir.slice().sort(), Object.keys(detalle).sort());
 });
 
-test('reparto del lote con el perfil revisado', () => {
-  assert.equal(cuenta('DESCARTADA'), 513);
-  // Perfil revisado el 09/12/2026 (Acttia, Conteco y GSA, con CNAE deducidos). De las 8 dudosas,
-  // 6 lo son solo por el tamaño del grupo (convocatorias solo para pymes), 1 por el tamaño y una
-  // errata de fechas (943949) y 1 solo por la errata (939312).
-  assert.equal(cuenta('NO_ENCAJA'), 16);
-  assert.equal(cuenta('DUDOSA'), 8);
-  // INEGA industria (946645, Acttia y Conteco), CDTI INNTERCONECTA (941239) e INEGA terciario
-  // (946673 y 946706, la matriz por sus oficinas de Sabón)
-  assert.equal(cuenta('ENCAJA'), 4);
+test('reparto del lote con el perfil confirmado', () => {
+  // 513 de antes y 3 concesiones directas del Concello de Carballo (vigilado desde el 11/12/2026)
+  assert.equal(cuenta('DESCARTADA'), 516);
+  // Perfil confirmado por Subvenciones el 11/12/2026 (cinco sociedades, todas pyme, con su CNAE).
+  // Las 6 dudosas solo por el tamaño pasan a encajar; las dos del PEL que exigen domicilio en un
+  // concello pequeño (943949, 943965) y la de autónomos (943983) no encajan; queda dudosa la de
+  // la errata de fechas (939312).
+  assert.equal(cuenta('NO_ENCAJA'), 19);
+  assert.equal(cuenta('DUDOSA'), 1);
+  assert.equal(cuenta('ENCAJA'), 8);
 });
 
-test('las 446 concesiones directas instrumentales se descartan', () => {
+test('las 449 concesiones directas instrumentales se descartan', () => {
   const directas = Object.keys(detalle).filter((k) => detalle[k].tipoConvocatoria === 'Concesión directa - instrumental');
-  assert.equal(directas.length, 446);
+  assert.equal(directas.length, 449);
   assert.ok(directas.every((k) => todas[k].resultado === 'DESCARTADA'));
 });
 
@@ -50,12 +50,14 @@ test('casos conocidos', () => {
   assert.equal(todas['946645'].resultado, 'ENCAJA');
   assert.equal(todas['946645'].plazo.estado, 'PENDIENTE');
   assert.equal(todas['946645'].plazo.fin, '2027-06-30');
-  // La misma línea, solo para pymes: depende de si el grupo es pyme
-  assert.equal(todas['946613'].resultado, 'DUDOSA');
+  // La misma línea, solo para pymes: el grupo es pyme
+  assert.equal(todas['946613'].resultado, 'ENCAJA');
   // CDTI · INNTERCONECTA-STEP, sector 72 (I+D) no excluye
   assert.equal(todas['941239'].resultado, 'ENCAJA');
   // Diputación · mantenimiento de la contratación en pymes (sector «O» genérico)
-  assert.equal(todas['943976'].resultado, 'DUDOSA');
+  assert.equal(todas['943976'].resultado, 'ENCAJA');
+  // Diputación · PEL que exigen domicilio en concello pequeño, y la de autónomos: no encajan
+  for (const k of ['943949', '943965', '943983']) assert.equal(todas[k].resultado, 'NO_ENCAJA', k);
   // Cine, pesca, vino, escaparates, comedores: no encajan
   for (const k of ['945164', '944769', '942095', '943544', '939494']) assert.equal(todas[k].resultado, 'NO_ENCAJA', k);
   // INEGA · proyectos singulares con fin «2025-09-15» registrada en noviembre de 2026: errata, a revisar

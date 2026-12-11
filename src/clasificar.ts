@@ -74,6 +74,12 @@ function evaluarEmpresa(c: DetalleBDNS, e: Empresa, cr: Criterios, titulo: strin
   const excluidas = palabrasEn(titulo, cr.excluir);
   if (excluidas.length > 0) no.push('tema: «' + excluidas.join('», «') + '»');
 
+  // R-09 · Requisitos de las bases que Subvenciones ya sabe que no cumple (domicilio, antigüedad…).
+  const t = ' ' + plano(titulo) + ' ';
+  for (const d of cr.descartes) {
+    if (d.texto && t.indexOf(d.texto) >= 0 && (d.empresas.length === 0 || d.empresas.indexOf(e.clave) >= 0)) no.push(d.motivo);
+  }
+
   const resultado: Resultado = no.length > 0 ? 'NO_ENCAJA' : (dudas.length > 0 ? 'DUDOSA' : 'ENCAJA');
   if (!e.confirmado && resultado !== 'NO_ENCAJA') dudas.push('perfil de la empresa sin validar');
   return { empresa: e.clave, resultado, motivos: no.concat(dudas, bien) };
@@ -111,5 +117,8 @@ export function clasificar(c: DetalleBDNS, empresas: Empresa[], cr: Criterios, h
     if (ORDEN.indexOf(r.resultado) < ORDEN.indexOf(resultado)) resultado = r.resultado;
   }
   if (resultado === 'ENCAJA' && motivos.length > 0) resultado = 'DUDOSA';
+  // R-10 · Antecedentes: se enseñan con la convocatoria, sin cambiar el resultado.
+  const t = ' ' + plano(titulo) + ' ';
+  for (const a of cr.antecedentes) if (a.texto && t.indexOf(a.texto) >= 0) motivos.push('antecedente: ' + a.nota);
   return { ...base, resultado, motivos, porEmpresa };
 }

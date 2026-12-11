@@ -2,7 +2,7 @@
 
 Herramienta de trabajo para quien gestiona las subvenciones de una empresa o grupo. Lee cada día laborable la
 **Base de Datos Nacional de Subvenciones (BDNS)** y compara cada convocatoria de los organismos vigilados con
-el perfil de cada sociedad (Acttia, Conteco y GSA en esta instalación). Usa **reglas fijas, sin IA**, y cada
+el perfil de cada sociedad del grupo (cinco en esta instalación, todas pyme). Usa **reglas fijas, sin IA**, y cada
 resultado dice su motivo.
 
 **Enlace:** https://pablopardopazosgestan.github.io/cuadro-mando-subvenciones/
