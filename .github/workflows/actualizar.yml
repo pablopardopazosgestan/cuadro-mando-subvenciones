@@ -1,13 +1,15 @@
 name: Actualizar y publicar
 
-# De lunes a viernes a las 06:05 UTC (07:05 en invierno y 08:05 en verano en Madrid) y a mano
-# («Run workflow»). Pasos: pruebas → lectura de la BDNS y clasificación → cuadro de mando →
+# De lunes a viernes, tres veces al día (05:17, 11:17 y 17:17 UTC) y a mano («Run workflow»).
+# Tres horas porque GitHub retrasa mucho las programadas en repositorios con poca actividad (del 11 al
+# 14/12/2026 la de las 06:05 llegó 17-19 horas tarde); repetir no duplica: solo añade lo nuevo y
+# revisa lo abierto. Minuto 17 para no caer en la hora en punto, la más cargada. Pasos: pruebas → lectura de la BDNS y clasificación → cuadro de mando →
 # commit de datos/ y sitio/datos/ → GitHub Pages. Si fallan las pruebas no se publica nada.
 # Si falla la BDNS se publica con los datos anteriores, el error queda visible en el cuadro y la
 # ejecución termina en rojo para que GitHub avise por correo.
 on:
   schedule:
-    - cron: "5 6 * * 1-5"
+    - cron: "17 5,11,17 * * 1-5"
   workflow_dispatch:
     inputs:
       dias:

@@ -40,7 +40,7 @@ ningún sitio. Para llevarlo a otro equipo, *Copia de seguridad* e *Importar cop
 
 ## Cómo funciona
 
-`.github/workflows/actualizar.yml`, de lunes a viernes a las 06:05 UTC: pruebas → `node cuadro/actualizar.ts`
+`.github/workflows/actualizar.yml`, de lunes a viernes a las 05:17, 11:17 y 17:17 UTC (GitHub las retrasa a veces): pruebas → `node cuadro/actualizar.ts`
 (lee la BDNS de los últimos 7 días, pide el detalle de lo nuevo de los organismos vigilados, lo clasifica y
 completa las fichas antiguas) → `node cuadro/generar.ts` → prueba de privacidad → commit de `datos/` y
 `sitio/datos/` → GitHub Pages. A mano: pestaña *Actions* → *Actualizar y publicar* → *Run workflow*.
